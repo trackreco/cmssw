@@ -68,6 +68,7 @@ numWFIB.extend([prefixDet+34.7502]) # HLTTrackingNtuple75e33
 numWFIB.extend([prefixDet+34.7503]) # HLTHeterogeneousValid
 numWFIB.extend([prefixDet+34.7504]) # HLTDev75e33
 # timing menu, heterogeneous backend
+numWFIB.extend([prefixDet+34.7505]) # HLTTrackingOnly75e33, phase2MkSeeder
 numWFIB.extend([prefixDet+34.751])  # HLTTiming75e33, alpaka
 # timing menu, tracking variants
 numWFIB.extend([prefixDet+34.753])  # HLTTiming75e33, legacy tracking
