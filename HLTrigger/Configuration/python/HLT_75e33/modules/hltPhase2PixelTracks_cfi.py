@@ -28,9 +28,10 @@ from Configuration.ProcessModifiers.ngtScouting_cff import ngtScouting
 from .hltPhase2PixelTracksWithVectorHits_cfi import hltPhase2PixelTracksWithVectorHits as _hltPhase2PixelTracksWithVectorHits
 (phase2CAVectorHits | ngtScouting).toReplaceWith(hltPhase2PixelTracks, _hltPhase2PixelTracksWithVectorHits)
 # phase2MkSeeder: the "pixel tracks" are the mkFit seeder's seeds that pass the seed classifier, as tracks; the pixel
-# vertices and the MTV hltPhase2Pixel folder use them, and the pixel CA does not run
+# vertices and the MTV hltPhase2Pixel folder use them, and the pixel CA does not run. They are the 'beamline' copies,
+# whose state comes from the inward fit, so that taken back to the beam line it is the fit of all the seed's hits
 _hltPhase2PixelTracksMkSeeder = cms.EDProducer("TrackFromSeedProducer",
-    src = cms.InputTag("hltMkFitSeederSeedsClassified"),
+    src = cms.InputTag("hltMkFitSeederSeedsClassified", "beamline"),
     beamSpot = cms.InputTag("hltOnlineBeamSpot"),
     TTRHBuilder = cms.string("hltESPTTRHBuilderWithoutRefit")
 )
