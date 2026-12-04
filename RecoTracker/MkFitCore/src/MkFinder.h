@@ -11,7 +11,6 @@
 // Define to get printouts about track and hit chi2.
 // See also MkBuilder::backwardFit().
 
-//#define DEBUG_BACKWARD_FIT_BH
 //#define DEBUG_BACKWARD_FIT
 
 namespace mkfit {
@@ -67,15 +66,6 @@ namespace mkfit {
 
     //----------------------------------------------------------------------------
 
-    void inputTracksAndHitIdx(const std::vector<Track> &tracks, int beg, int end, bool inputProp);
-
-    void inputTracksAndHitIdx(const std::vector<Track> &tracks,
-                              const std::vector<int> &idxs,
-                              int beg,
-                              int end,
-                              bool inputProp,
-                              int mp_offset);
-
     void inputTracksAndHitIdx(const std::vector<CombCandidate> &tracks,
                               const std::vector<std::pair<int, int>> &idxs,
                               int beg,
@@ -90,33 +80,6 @@ namespace mkfit {
                             bool inputProp);
     void inputOverlapHits(const LayerOfHits &layer_of_hits, const std::vector<UpdateIndices> &idxs, int beg, int end);
 
-    void inputTracksAndHitIdx(const std::vector<CombCandidate> &tracks,
-                              const std::vector<std::pair<int, IdxChi2List>> &idxs,
-                              int beg,
-                              int end,
-                              bool inputProp);
-
-    void outputTracksAndHitIdx(std::vector<Track> &tracks, int beg, int end, bool outputProp) const;
-
-    void outputTracksAndHitIdx(
-        std::vector<Track> &tracks, const std::vector<int> &idxs, int beg, int end, bool outputProp) const;
-
-    void outputTrackAndHitIdx(Track &track, int itrack, bool outputProp) const {
-      const int iO = outputProp ? iP : iC;
-      copy_out(track, itrack, iO);
-    }
-
-    void outputNonStoppedTracksAndHitIdx(
-        std::vector<Track> &tracks, const std::vector<int> &idxs, int beg, int end, bool outputProp) const {
-      const int iO = outputProp ? iP : iC;
-      for (int i = beg, imp = 0; i < end; ++i, ++imp) {
-        if (!m_Stopped[imp])
-          copy_out(tracks[idxs[i]], imp, iO);
-      }
-    }
-
-    HitOnTrack bestHitLastHoT(int itrack) const { return m_HoTArrs[itrack][m_NHits(itrack, 0, 0) - 1]; }
-
     void packModuleNormDirPnt(
         const LayerOfHits &layer_of_hits, int hit_cnt, MPlexHV &norm, MPlexHV &dir, MPlexHV &pnt, int N_proc) const;
 
@@ -129,16 +92,6 @@ namespace mkfit {
 
     void selectHitIndices(const LayerOfHits &layer_of_hits, const int N_proc, bool fill_binsearch_only = false);
     void selectHitIndicesV2(const LayerOfHits &layer_of_hits, const int N_proc);
-
-    void addBestHit(const LayerOfHits &layer_of_hits, const int N_proc, const FindingFoos &fnd_foos);
-
-    //----------------------------------------------------------------------------
-
-    void findCandidates(const LayerOfHits &layer_of_hits,
-                        std::vector<std::vector<TrackCand>> &tmp_candidates,
-                        const int offset,
-                        const int N_proc,
-                        const FindingFoos &fnd_foos);
 
     //----------------------------------------------------------------------------
 
@@ -170,16 +123,8 @@ namespace mkfit {
     // Correct when SEEDING the fit; WRONG when
     // RE-LOADING an already-fitted state, which fit_cands does before the PCA
     // propagation -- there it would inflate the fitted covariance a second time.
-    void bkFitInputTracks(TrackVec &cands, int beg, int end, bool scale_errors = true);
-    void bkFitOutputTracks(TrackVec &cands, int beg, int end, bool outputProp);
-
     void bkFitInputTracks(EventOfCombCandidates &eocss, int beg, int end, bool scale_errors = true);
     void bkFitOutputTracks(EventOfCombCandidates &eocss, int beg, int end, bool outputProp);
-
-    void bkFitFitTracksBH(const EventOfHits &eventofhits,
-                          const SteeringParams &st_par,
-                          const int N_proc,
-                          bool chiDebug = false);
 
     void bkFitFitTracks(const EventOfHits &eventofhits,
                         const SteeringParams &st_par,
@@ -202,35 +147,6 @@ namespace mkfit {
     //----------------------------------------------------------------------------
 
   private:
-    void copy_in(const Track &trk, const int mslot, const int tslot) {
-      m_Err[tslot].copyIn(mslot, trk.errors().Array());
-      m_Par[tslot].copyIn(mslot, trk.parameters().Array());
-
-      m_Chg(mslot, 0, 0) = trk.charge();
-      m_Chi2(mslot, 0, 0) = trk.chi2();
-      m_Label(mslot, 0, 0) = trk.label();
-
-      m_NHits(mslot, 0, 0) = trk.nTotalHits();
-      m_NFoundHits(mslot, 0, 0) = trk.nFoundHits();
-
-      m_NInsideMinusOneHits(mslot, 0, 0) = trk.nInsideMinusOneHits();
-      m_NTailMinusOneHits(mslot, 0, 0) = trk.nTailMinusOneHits();
-
-      std::copy(trk.beginHitsOnTrack(), trk.endHitsOnTrack(), m_HoTArrs[mslot]);
-    }
-
-    void copy_out(Track &trk, const int mslot, const int tslot) const {
-      m_Err[tslot].copyOut(mslot, trk.errors_nc().Array());
-      m_Par[tslot].copyOut(mslot, trk.parameters_nc().Array());
-
-      trk.setCharge(m_Chg(mslot, 0, 0));
-      trk.setChi2(m_Chi2(mslot, 0, 0));
-      trk.setLabel(m_Label(mslot, 0, 0));
-
-      trk.resizeHits(m_NHits(mslot, 0, 0), m_NFoundHits(mslot, 0, 0));
-      std::copy(m_HoTArrs[mslot], &m_HoTArrs[mslot][m_NHits(mslot, 0, 0)], trk.beginHitsOnTrack_nc());
-    }
-
     // With m_cand_err_curv the candidates hold curvilinear errors in the first 15 elements of their 6x6 error
     // storage (see MkBuilder::find_tracks_in_layers()).
     void copy_in(const TrackCand &trk, const int mslot, const int tslot) {
@@ -244,73 +160,12 @@ namespace mkfit {
       m_Chi2(mslot, 0, 0) = trk.chi2();
       m_Label(mslot, 0, 0) = trk.label();
 
-      m_LastHitCcIndex(mslot, 0, 0) = trk.lastCcIndex();
       m_NFoundHits(mslot, 0, 0) = trk.nFoundHits();
-      m_NMissingHits(mslot, 0, 0) = trk.nMissingHits();
       m_NOverlapHits(mslot, 0, 0) = trk.nOverlapHits();
 
       m_NInsideMinusOneHits(mslot, 0, 0) = trk.nInsideMinusOneHits();
       m_NTailMinusOneHits(mslot, 0, 0) = trk.nTailMinusOneHits();
 
-      m_CombCand[mslot] = trk.combCandidate();
-      m_TrkStatus[mslot] = trk.getStatus();
-    }
-
-    void copy_out(TrackCand &trk, const int mslot, const int tslot) const {
-      if (m_cand_err_curv)
-        m_ErrCurv[tslot].copyOut(mslot, trk.errors_nc().Array());
-      else
-        m_Err[tslot].copyOut(mslot, trk.errors_nc().Array());
-      m_Par[tslot].copyOut(mslot, trk.parameters_nc().Array());
-
-      trk.setCharge(m_Chg(mslot, 0, 0));
-      trk.setChi2(m_Chi2(mslot, 0, 0));
-      trk.setLabel(m_Label(mslot, 0, 0));
-
-      trk.setLastCcIndex(m_LastHitCcIndex(mslot, 0, 0));
-      trk.setNFoundHits(m_NFoundHits(mslot, 0, 0));
-      trk.setNMissingHits(m_NMissingHits(mslot, 0, 0));
-      trk.setNOverlapHits(m_NOverlapHits(mslot, 0, 0));
-
-      trk.setNInsideMinusOneHits(m_NInsideMinusOneHits(mslot, 0, 0));
-      trk.setNTailMinusOneHits(m_NTailMinusOneHits(mslot, 0, 0));
-
-      trk.setCombCandidate(m_CombCand[mslot]);
-      trk.setStatus(m_TrkStatus[mslot]);
-    }
-
-    void add_hit(const int mslot, int index, int layer) {
-      // Only used by BestHit.
-      // m_NInsideMinusOneHits and m_NTailMinusOneHits are maintained here but are
-      // not used and are not copied out (as Track does not have these members).
-
-      int &n_tot_hits = m_NHits(mslot, 0, 0);
-      int &n_fnd_hits = m_NFoundHits(mslot, 0, 0);
-
-      if (n_tot_hits < Config::nMaxTrkHits) {
-        m_HoTArrs[mslot][n_tot_hits++] = {index, layer};
-        if (index >= 0) {
-          ++n_fnd_hits;
-          m_NInsideMinusOneHits(mslot, 0, 0) += m_NTailMinusOneHits(mslot, 0, 0);
-          m_NTailMinusOneHits(mslot, 0, 0) = 0;
-        } else if (index == -1) {
-          ++m_NTailMinusOneHits(mslot, 0, 0);
-        }
-      } else {
-        // printf("WARNING MkFinder::add_hit hit-on-track limit reached for label=%d\n", label_);
-
-        const int LH = Config::nMaxTrkHits - 1;
-
-        if (index >= 0) {
-          if (m_HoTArrs[mslot][LH].index < 0)
-            ++n_fnd_hits;
-          m_HoTArrs[mslot][LH] = {index, layer};
-        } else if (index == -2) {
-          if (m_HoTArrs[mslot][LH].index >= 0)
-            --n_fnd_hits;
-          m_HoTArrs[mslot][LH] = {index, layer};
-        }
-      }
     }
 
     int num_all_minus_one_hits(const int mslot) const {
@@ -326,28 +181,19 @@ namespace mkfit {
     MPlexQF m_Chi2;
     MPlexQI m_Label;  // seed index in global seed vector (for MC truth match)
 
-    MPlexQI m_NHits;
     MPlexQI m_NFoundHits;
-
-    HitOnTrack m_HoTArrs[NN][Config::nMaxTrkHits];
 
     MPlexQI m_SeedIdx;        // seed index in local thread (for bookkeeping at thread level)
     MPlexQI m_CandIdx;        // candidate index for the given seed (for bookkeeping of clone engine)
     MPlexQI m_SeedOriginIdx;  // seed index in MkBuilder seed input vector
 
-    MPlexQI m_Stopped;  // Flag for BestHit that a track has been stopped (and copied out already)
-
-    // Additions / substitutions for TrackCand copy_in/out()
-    // One could really access the original TrackCand for all of those, especially the ones that
-    // are STD only. This then requires access back to that TrackCand memory.
+    // TrackCand members for copy_in()
+    // One could really access the original TrackCand for all of those.
+    // This then requires access back to that TrackCand memory.
     // So maybe one should just have flags for CopyIn methods (or several versions). Yay, etc.
-    MPlexQI m_NMissingHits;             // sub: m_NHits, sort of, STD only
-    MPlexQI m_NOverlapHits;             // add: num of overlaps registered in HitOnTrack, STD only
+    MPlexQI m_NOverlapHits;             // num of overlaps registered in HitOnTrack
     MPlexQI m_NInsideMinusOneHits;      // sub: before we copied all hit idcs and had a loop counting them only
     MPlexQI m_NTailMinusOneHits;        // sub: before we copied all hit idcs and had a loop counting them only
-    MPlexQI m_LastHitCcIndex;           // add: index of last hit in m_CombCand hit tree, STD only
-    TrackBase::Status m_TrkStatus[NN];  // STD only, status bits
-    CombCandidate *m_CombCand[NN];
     // const TrackCand *m_TrkCand[NN]; // hmmh, could get all data through this guy ... but scattered
     // storing it in now for bkfit debug printouts
     TrackCand *m_TrkCand[NN];
@@ -363,8 +209,8 @@ namespace mkfit {
 
     // Track errors in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp) for the prop-to-plane
     // chi2, update and backward fit. With prop-to-plane the candidates hold them during the layer loop of the
-    // clone engine (m_cand_err_curv; copy_in / copy_out of TrackCand); m_Err[iC] is filled from them only where
-    // CCS is needed (overlap chi2).
+    // clone engine (m_cand_err_curv; copy_in() of TrackCand, copyOutParErr()); m_Err[iC] is filled from them only
+    // where CCS is needed (overlap chi2).
     MPlex5S m_ErrCurv[2];
     bool m_cand_err_curv = false;
 
@@ -396,8 +242,6 @@ namespace mkfit {
     bool m_in_fwd = true;
 
     // Backward fit
-    int m_CurHit[NN];
-    const HitOnTrack *m_HoTArr[NN];
     int m_CurNode[NN];
     const HoTNode *m_HoTNodeArr[NN];
   };

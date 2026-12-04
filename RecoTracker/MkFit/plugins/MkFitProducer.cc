@@ -89,19 +89,13 @@ MkFitProducer::MkFitProducer(edm::ParameterSet const& iConfig)
   }
 
   const auto build = iConfig.getParameter<std::string>("buildingRoutine");
-  if (build == "bestHit") {
-    //buildFunction_ = mkfit::runBuildingTestPlexBestHit;
-    throw cms::Exception("Configuration") << "bestHit is temporarily disabled";
-  } else if (build == "standard") {
-    //buildFunction_ = mkfit::runBuildingTestPlexStandard;
-    throw cms::Exception("Configuration") << "standard is temporarily disabled";
-  } else if (build == "cloneEngine") {
+  if (build == "cloneEngine") {
     //buildFunction_ = mkfit::runBuildingTestPlexCloneEngine;
   } else if (build == "v2p2") {
     useV2p2_ = true;
   } else {
-    throw cms::Exception("Configuration") << "Invalid value for parameter 'buildingRoutine' " << build
-                                          << ", allowed are bestHit, standard, cloneEngine, v2p2";
+    throw cms::Exception("Configuration")
+        << "Invalid value for parameter 'buildingRoutine' " << build << ", allowed are cloneEngine, v2p2";
   }
 
   // TODO: what to do when we have multiple instances of MkFitProducer in a job?
@@ -118,8 +112,7 @@ void MkFitProducer::fillDescriptions(edm::ConfigurationDescriptions& description
   desc.add("eventOfHits", edm::InputTag("mkFitEventOfHits"));
   desc.add("seeds", edm::InputTag("mkFitSeedConverter"));
   desc.add("clustersToSkip", edm::InputTag());
-  desc.add<std::string>("buildingRoutine", "cloneEngine")
-      ->setComment("Valid values are: 'bestHit', 'standard', 'cloneEngine', 'v2p2'");
+  desc.add<std::string>("buildingRoutine", "cloneEngine")->setComment("Valid values are: 'cloneEngine', 'v2p2'");
   desc.add<edm::ESInputTag>("config", edm::ESInputTag(""))
       ->setComment("ESProduct that has the mkFit configuration parameters for this iteration");
   desc.add("seedCleaning", true)->setComment("Clean seeds within mkFit");

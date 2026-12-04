@@ -69,7 +69,7 @@ namespace mkfit {
     void beginBkwSearch();
     void endBkwSearch() { m_event_of_comb_cands.endBkwSearch(); }
 
-    // MIMI hack to export tracks for BH
+    // The best candidates (select_best_comb_cands()), for the standalone drivers.
     const TrackVec &ref_tracks() const { return m_tracks; }
     TrackVec &ref_tracks_nc() { return m_tracks; }
 
@@ -78,7 +78,6 @@ namespace mkfit {
 
     // --------
 
-    void find_tracks_load_seeds_BH(const TrackVec &in_seeds, const bool seeds_sorted);  // for FindTracksBestHit
     void find_tracks_load_seeds(const TrackVec &in_seeds, const bool seeds_sorted);
 
     int find_tracks_unroll_candidates(std::vector<std::pair<int, int>> &seed_cand_vec,
@@ -110,13 +109,8 @@ namespace mkfit {
     void seed_post_cleaning(TrackVec &tv);
 
     using FindTracks_foo = void (MkBuilder::*)(SteeringParams::IterationType_e);
-    void findTracksBestHit(SteeringParams::IterationType_e iteration_dir = SteeringParams::IT_FwdSearch);
-    void findTracksStandard(SteeringParams::IterationType_e iteration_dir = SteeringParams::IT_FwdSearch);
     void findTracksStandardv2p2(SteeringParams::IterationType_e iteration_dir = SteeringParams::IT_FwdSearch);
     void findTracksCloneEngine(SteeringParams::IterationType_e iteration_dir = SteeringParams::IT_FwdSearch);
-
-    void backwardFitBH();
-    void fit_cands_BH(MkFinder *mkfndr, int start_cand, int end_cand, int region);
 
     void backwardFit();
     void fit_cands(MkFinder *mkfndr, int start_cand, int end_cand, int region);
@@ -146,10 +140,11 @@ namespace mkfit {
     // MIMI -- Used by seed processing / validation.
     Event *m_event = nullptr;
 
-    // State for BestHit
+    // The input of the final fit (fittracks()): the best candidate of each seed (select_best_comb_cands()), or the
+    // tracks given to import_tracks() (CMSSW).
     TrackVec m_tracks;
 
-    // State for Std / CloneEngine
+    // State for the clone engine and MkFinderV2p2
     EventOfCombCandidates m_event_of_comb_cands;
     // The candidates in m_event_of_comb_cands were made by findTracksStandardv2p2();
     // fit_cands() then uses MkFinder::bkFitFitTracksV2p2(). Reset in begin_event().
