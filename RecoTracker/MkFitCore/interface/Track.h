@@ -26,14 +26,14 @@ namespace mkfit {
 
     TrackBase(const TrackState& state, float chi2, int label) : state_(state), chi2_(chi2), label_(label) {}
 
-    TrackBase(int charge, const SVector3& position, const SVector3& momentum, const SMatrixSym66& errors, float chi2)
+    TrackBase(int charge, const SVector3& position, const SVector3& momentum, const SMatrixSym55& errors, float chi2)
         : state_(charge, position, momentum, errors), chi2_(chi2) {}
 
     const TrackState& state() const { return state_; }
     void setState(const TrackState& newState) { state_ = newState; }
 
     const SVector6& parameters() const { return state_.parameters; }
-    const SMatrixSym66& errors() const { return state_.errors; }
+    const SMatrixSym55& errors() const { return state_.errors; }
 
     // Access for packing into Matriplexes
     const float* parArray() const { return state_.parArray(); }
@@ -41,7 +41,7 @@ namespace mkfit {
 
     // Non-const versions needed for CopyOut of Matriplex.
     SVector6& parameters_nc() { return state_.parameters; }
-    SMatrixSym66& errors_nc() { return state_.errors; }
+    SMatrixSym55& errors_nc() { return state_.errors; }
     TrackState& state_nc() { return state_; }
 
     SVector3 position() const { return SVector3(state_.parameters[0], state_.parameters[1], state_.parameters[2]); }
@@ -283,7 +283,7 @@ namespace mkfit {
       }
     }
 
-    Track(int charge, const SVector3& position, const SVector3& momentum, const SMatrixSym66& errors, float chi2)
+    Track(int charge, const SVector3& position, const SVector3& momentum, const SMatrixSym55& errors, float chi2)
         : TrackBase(charge, position, momentum, errors, chi2) {}
 
     // This function is very inefficient, use only for debug and validation!

@@ -107,8 +107,8 @@ namespace mkfit {
 
     void copyOutParErr(std::vector<CombCandidate> &seed_cand_vec, int N_proc, bool outputProp) const;
 
-    // The backward-fit input (m_Err[slot] from bkFitInputTracks()) holds curvilinear errors: to CCS for the CCS-only
-    // steps; and back, m_Err[slot] (CCS) to m_ErrCurv[slot] for the copy-out.
+    // The backward-fit input (m_ErrCurv[slot] from bkFitInputTracks()) to CCS (m_Err[slot]) for the CCS-only steps;
+    // and back, m_Err[slot] to m_ErrCurv[slot] for the copy-out.
     void trackErrsToCCS(int slot);
     void trackErrsFromCCS(int slot);
 
@@ -147,13 +147,10 @@ namespace mkfit {
     //----------------------------------------------------------------------------
 
   private:
-    // With m_cand_err_curv the candidates hold curvilinear errors in the first 15 elements of their 6x6 error
-    // storage (see MkBuilder::find_tracks_in_layers()).
+    // The candidates hold curvilinear errors. Without m_cand_err_curv, the input functions convert them to CCS
+    // (m_Err) after copy_in() (see MkBuilder::find_tracks_in_layers()).
     void copy_in(const TrackCand &trk, const int mslot, const int tslot) {
-      if (m_cand_err_curv)
-        m_ErrCurv[tslot].copyIn(mslot, trk.errors().Array());
-      else
-        m_Err[tslot].copyIn(mslot, trk.errors().Array());
+      m_ErrCurv[tslot].copyIn(mslot, trk.errors().Array());
       m_Par[tslot].copyIn(mslot, trk.parameters().Array());
 
       m_Chg(mslot, 0, 0) = trk.charge();
@@ -207,10 +204,11 @@ namespace mkfit {
     MPlexHS m_msErr{0.0f};
     MPlexHV m_msPar{0.0f};
 
-    // Track errors in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp) for the prop-to-plane
-    // chi2, update and backward fit. With prop-to-plane the candidates hold them during the layer loop of the
-    // clone engine (m_cand_err_curv; copy_in() of TrackCand, copyOutParErr()); m_Err[iC] is filled from them only
-    // where CCS is needed (overlap chi2).
+    // Track errors in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp), as the tracks and candidates
+    // hold them: the input of every step, and what the prop-to-plane chi2, update and backward fit work on. With
+    // m_cand_err_curv (prop-to-plane) the layer loop of the clone engine works on them and m_Err[iC] is filled from
+    // them only where CCS is needed (overlap chi2); without it, the loop works in CCS (m_Err), converted at input
+    // and output.
     MPlex5S m_ErrCurv[2];
     bool m_cand_err_curv = false;
 

@@ -107,11 +107,11 @@ namespace mkfit {
       // Charges straddle the update on purpose: pre-update on the propagated
       // state, post-update on the updated one.
       propPar.copyOut(i, ku.propagated_state.parArray_nc());
-      copyOutErrCurv(propErr, i, ku.propagated_state.errArray_nc());
+      propErr.copyOut(i, ku.propagated_state.errArray_nc());
       ku.propagated_state.charge = chg_pre_update[i];
 
       tsPar.copyOut(i, ku.updated_state.parArray_nc());
-      copyOutErrCurv(tsErr, i, ku.updated_state.errArray_nc());
+      tsErr.copyOut(i, ku.updated_state.errArray_nc());
       ku.updated_state.charge = tsChg[i];
 #endif
 
@@ -129,7 +129,7 @@ namespace mkfit {
         o.det_v = tsDetV[i];
         o.chi2_acc = tsChi2Acc[i];
         tsPar.copyOut(i, o.state.parArray_nc());
-        copyOutErrCurv(tsErr, i, o.state.errArray_nc());
+        tsErr.copyOut(i, o.state.errArray_nc());
         o.state.charge = tsChg[i];
         o.state.valid = true;
 #ifdef MKFIT_TRACE

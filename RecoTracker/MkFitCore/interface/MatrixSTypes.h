@@ -6,6 +6,7 @@
 namespace mkfit {
 
   typedef ROOT::Math::SMatrix<float, 6, 6, ROOT::Math::MatRepSym<float, 6> > SMatrixSym66;
+  typedef ROOT::Math::SMatrix<float, 5, 5, ROOT::Math::MatRepSym<float, 5> > SMatrixSym55;
   typedef ROOT::Math::SMatrix<float, 6> SMatrix66;
   typedef ROOT::Math::SVector<float, 6> SVector6;
 

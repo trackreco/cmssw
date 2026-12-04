@@ -224,49 +224,6 @@ namespace {
 
 namespace mkfit {
 
-  namespace {
-    // Convert the errors of all candidates of seeds [start_seed, end_seed) between CCS (6x6) and curvilinear (5x5,
-    // in the first 15 elements of the 6x6 storage, the rest zero), NN candidates at a time.
-    void convertCandErrs(EventOfCombCandidates &eoccs, int start_seed, int end_seed, bool to_curv) {
-      MPlexLV par;
-      MPlexQI chg;
-      MPlexLS errCCS;
-      MPlex5S errCurv;
-      TrackCand *cands[NN];
-      int n = 0;
-      const auto flush = [&]() {
-        for (int i = 0; i < n; ++i) {
-          par.copyIn(i, cands[i]->parameters().Array());
-          chg(i, 0, 0) = cands[i]->charge();
-          if (to_curv)
-            errCCS.copyIn(i, cands[i]->errors().Array());
-          else
-            errCurv.copyIn(i, cands[i]->errors().Array());
-        }
-        if (to_curv) {
-          convertErrCCSToCurv(errCCS, par, chg, errCurv);
-          for (int i = 0; i < n; ++i)
-            copyOutErrCurv(errCurv, i, cands[i]->errors_nc().Array());
-        } else {
-          convertErrCurvToCCS(errCurv, par, chg, errCCS);
-          for (int i = 0; i < n; ++i)
-            errCCS.copyOut(i, cands[i]->errors_nc().Array());
-        }
-        n = 0;
-      };
-      for (int iseed = start_seed; iseed < end_seed; ++iseed) {
-        CombCandidate &ccand = eoccs[iseed];
-        for (int ic = 0; ic < (int)ccand.size(); ++ic) {
-          cands[n++] = &ccand[ic];
-          if (n == NN)
-            flush();
-        }
-      }
-      if (n > 0)
-        flush();
-    }
-  }  // namespace
-
   std::unique_ptr<MkBuilder> MkBuilder::make_builder(bool silent) { return std::make_unique<MkBuilder>(silent); }
 
   void MkBuilder::populate() { g_exe_ctx.populate(Config::numThreadsFinder); }
@@ -872,11 +829,8 @@ namespace mkfit {
 
     cloner.begin_eta_bin(&eoccs, &seed_cand_update_idx, &seed_cand_overlap_idx, &extra_cands, start_seed, n_seeds);
 
-    // The candidates hold curvilinear errors. Without prop-to-plane the layer loop works in CCS: they are converted
-    // at its start and end.
-    const bool convert_errs = !Config::usePropToPlane;
-    if (convert_errs)
-      convertCandErrs(eoccs, start_seed, end_seed, false);
+    // The candidates hold curvilinear errors. Without prop-to-plane the layer loop works in CCS: MkFinder converts
+    // them when it loads the candidates and when it stores them (m_cand_err_curv false).
     mkfndr->m_cand_err_curv = Config::usePropToPlane;
 
     // Loop over layers, starting from after the seed.
@@ -1101,8 +1055,6 @@ namespace mkfit {
       eoccs[iseed].mergeCandsAndBestShortOne(m_job->params(), final_scorer, true, true);
     }
 
-    if (convert_errs)
-      convertCandErrs(eoccs, start_seed, end_seed, true);
     mkfndr->m_cand_err_curv = false;
   }
 
