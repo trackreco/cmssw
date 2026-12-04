@@ -143,7 +143,11 @@ namespace mkfit {
                             const int N_proc,
                             bool chiDebug = false);
 
+    // The fitted iC state to the PCA z (into iP): bkFitPropTracksToPCA() with CCS errors (m_Err), as the fit
+    // without prop-to-plane leaves them; bkFitPropTracksToPCACurv() with the curvilinear ones (m_ErrCurv), onto the
+    // plane z = PCA z.
     void bkFitPropTracksToPCA(const int N_proc);
+    void bkFitPropTracksToPCACurv(const int N_proc);
 
     //----------------------------------------------------------------------------
 

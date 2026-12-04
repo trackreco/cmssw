@@ -1161,12 +1161,11 @@ namespace mkfit {
           // state survives. scale_errors=false because that state is already
           // fitted; scaling here would inflate its covariance a second time.
           mkfndr->bkFitInputTracks(eoccs, icand, end, false);
-          mkfndr->trackErrsToCCS(MkBase::iC);
-          mkfndr->bkFitPropTracksToPCA(end - icand);
+          mkfndr->bkFitPropTracksToPCACurv(end - icand);
           mkfndr->bkFitOutputTracks(eoccs, icand, end, prop_config.backward_fit_to_pca);
         }
       } else {
-        // input tracks; the fit without prop-to-plane works in CCS, bkFitOutputTracks() converts back
+        // input tracks; the fit without prop-to-plane works in CCS, converted back before the output
         mkfndr->bkFitInputTracks(eoccs, icand, end);
         mkfndr->trackErrsToCCS(MkBase::iC);
         // fit tracks back to first layer
@@ -1177,6 +1176,7 @@ namespace mkfit {
           mkfndr->bkFitPropTracksToPCA(end - icand);
         }
 
+        mkfndr->trackErrsFromCCS(prop_config.backward_fit_to_pca ? MkBase::iP : MkBase::iC);
         mkfndr->bkFitOutputTracks(eoccs, icand, end, prop_config.backward_fit_to_pca);
       }
 
