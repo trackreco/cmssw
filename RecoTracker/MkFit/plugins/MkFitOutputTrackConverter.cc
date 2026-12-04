@@ -76,12 +76,9 @@
 #include <unordered_map>
 
 namespace {
-  // Squared position error of a candidate state: the trace of the CCS position block, or, with curvilinear track
-  // errors, var(x_perp) + var(y_perp) (the same trace for a state converted from curvilinear).
-  float posErrSq(const mkfit::TrackState& st) {
-    return mkfit::Config::useCurvTrackErrors ? st.errors.At(3, 3) + st.errors.At(4, 4)
-                                             : st.errors.At(0, 0) + st.errors.At(1, 1) + st.errors.At(2, 2);
-  }
+  // Squared position error of a candidate state: var(x_perp) + var(y_perp) of its curvilinear errors, the trace of
+  // the CCS position block.
+  float posErrSq(const mkfit::TrackState& st) { return st.errors.At(3, 3) + st.errors.At(4, 4); }
 
   // a final-fit state on a hit's module (mkfit::HitStateOnTrack: that module's local frame)
   TrajectoryStateOnSurface toTSOS(const mkfit::HitStateOnTrack& st, const GeomDet& det, const MagneticField& mf) {
@@ -468,8 +465,8 @@ void MkFitOutputTrackConverter::convertCandidates(const MkFitOutputWrapper& mkFi
     }
 
     auto state = cand.state();  // copy because have to modify
-    // With curvilinear track errors only the parameters are converted.
-    state.convertFromCCSToGlbCurvilinear(!mkfit::Config::useCurvTrackErrors);
+    // The errors are curvilinear already: only the parameters are converted.
+    state.convertFromCCSToGlbCurvilinear(false);
     const auto& param = state.parameters;
     const auto& err = state.errors;
     AlgebraicSymMatrix55 cov;

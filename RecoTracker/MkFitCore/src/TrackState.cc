@@ -8,6 +8,80 @@ namespace mkfit {
   // TrackState
   //==============================================================================
 
+  namespace {
+    // Row i of the Jacobian from curvilinear (q/p, lambda, phi, x_perp, y_perp) to CCS (x, y, z, 1/pT, phi, theta)
+    // at the CCS parameters: at most two non-zero elements, v[0] and v[1] at curvilinear indices k[0] and k[1].
+    // The same elements as jacobianCurvToCCS() in PropagationMPlexCommon.cc.
+    struct JacRowCurvToCCS {
+      int n = 0;
+      int k[2];
+      float v[2];
+      void add(int kk, float vv) {
+        k[n] = kk;
+        v[n] = vv;
+        ++n;
+      }
+    };
+
+    JacRowCurvToCCS jacRowCurvToCCS(int i, const SVector6 &par, short charge) {
+      JacRowCurvToCCS r;
+      const float phi = par.At(4), theta = par.At(5);
+      switch (i) {
+        case 0:
+          r.add(3, -std::sin(phi));
+          r.add(4, -std::cos(theta) * std::cos(phi));
+          break;
+        case 1:
+          r.add(3, std::cos(phi));
+          r.add(4, -std::cos(theta) * std::sin(phi));
+          break;
+        case 2:
+          r.add(4, std::sin(theta));
+          break;
+        case 3: {
+          const float sinT = std::sin(theta);
+          r.add(0, (charge < 0 ? -1.f : 1.f) / sinT);
+          r.add(1, par.At(3) * std::cos(theta) / sinT);
+          break;
+        }
+        case 4:
+          r.add(2, 1.f);
+          break;
+        case 5:
+          r.add(1, -1.f);
+          break;
+      }
+      return r;
+    }
+  }  // namespace
+
+  float TrackState::errCCS(int i, int j) const {
+    const JacRowCurvToCCS a = jacRowCurvToCCS(i, parameters, charge);
+    const JacRowCurvToCCS b = jacRowCurvToCCS(j, parameters, charge);
+    float sum = 0.f;
+    for (int p = 0; p < a.n; ++p)
+      for (int q = 0; q < b.n; ++q)
+        sum += a.v[p] * b.v[q] * errors.At(a.k[p], b.k[q]);
+    return sum;
+  }
+
+  SMatrixSym66 TrackState::errorsCCS() const {
+    SMatrixSym66 e;
+    for (int i = 0; i < 6; ++i)
+      for (int j = 0; j <= i; ++j)
+        e.At(i, j) = errCCS(i, j);
+    return e;
+  }
+
+  void TrackState::convertErrorsFromCCSToCurvilinear() {
+    const float invpt = parameters.At(3);
+    const float phi = parameters.At(4);
+    const float theta = parameters.At(5);
+    SMatrix66 jac =
+        jacobianCCSToCurvilinear(invpt, std::cos(phi), std::sin(phi), std::cos(theta), std::sin(theta), charge);
+    errors = ROOT::Math::Similarity(jac, errors);
+  }
+
   void TrackState::convertFromCartesianToCCS() {
     //assume we are currently in cartesian coordinates and want to move to ccs
     const float px = parameters.At(3);

@@ -1567,17 +1567,13 @@ namespace mkfit {
     const int iO = outputProp ? iP : iC;
 
     // m_Err[iO] is CCS (see trackErrsToCCS())
-    if (Config::useCurvTrackErrors)
-      trackErrsFromCCS(iO);
+    trackErrsFromCCS(iO);
 
     int itrack = 0;
     for (int i = beg; i < end; ++i, ++itrack) {
       TrackCand &trk = eocss[i][0];
 
-      if (Config::useCurvTrackErrors)
-        copyOutErrCurv(m_ErrCurv[iO], itrack, trk.errors_nc().Array());
-      else
-        m_Err[iO].copyOut(itrack, trk.errors_nc().Array());
+      copyOutErrCurv(m_ErrCurv[iO], itrack, trk.errors_nc().Array());
       m_Par[iO].copyOut(itrack, trk.parameters_nc().Array());
       trk.setCharge(m_Chg.At(itrack, 0, 0));
 
@@ -1869,12 +1865,8 @@ namespace mkfit {
     print_par_err(iC, DSLOT);
 #endif
 
-    // The fit runs with the error in curvilinear coordinates, which the candidates hold with
-    // Config::useCurvTrackErrors (else CCS errors).
-    if (Config::useCurvTrackErrors)
-      copyErrCurvFromLS(m_Err[iC], m_ErrCurv[iC]);
-    else
-      convertErrCCSToCurv(m_Err[iC], m_Par[iC], m_Chg, m_ErrCurv[iC]);
+    // The fit runs with the error in curvilinear coordinates, which the candidates hold.
+    copyErrCurvFromLS(m_Err[iC], m_ErrCurv[iC]);
 
     int done_count = 0;
     while (done_count != N_proc) {
@@ -1884,7 +1876,6 @@ namespace mkfit {
 
       int fitNode[NN];  // HoT node fitted in this step, -1 if none
       std::fill_n(fitNode, NN, -1);
-      bool err_ccs_current = false;
       int here_count = 0;
       for (int i = 0; i < N_proc; ++i) {
         if (done_flag[i])
@@ -1901,15 +1892,7 @@ namespace mkfit {
           ++done_count;
 
           TrackCand &trk = *m_TrkCand[i];
-          if (Config::useCurvTrackErrors) {
-            copyOutErrCurv(m_ErrCurv[iC], i, trk.errors_nc().Array());
-          } else {
-            if (!err_ccs_current) {
-              convertErrCurvToCCS(m_ErrCurv[iC], m_Par[iC], m_Chg, m_Err[iC]);
-              err_ccs_current = true;
-            }
-            m_Err[iC].copyOut(i, trk.errors_nc().Array());
-          }
+          copyOutErrCurv(m_ErrCurv[iC], i, trk.errors_nc().Array());
           m_Par[iC].copyOut(i, trk.parameters_nc().Array());
           trk.setCharge(m_Chg[i]);
           trk.setChi2(m_Chi2[i]);

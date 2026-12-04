@@ -202,7 +202,7 @@ namespace mkfit {
     MPlexLS propErr{0.0f};  // intermediate: propagated from tsErr and used as input to Kalman
     MPlexLV propPar{0.0f};  // sPerp path: input, the search's crossing (compute_pars()); solve-plane path: output
 
-    // tsErr and propErr in curvilinear coordinates, used in their place with Config::useCurvTrackErrors.
+    // tsErr and propErr in curvilinear coordinates, used in their place.
     MPlex5S tsErrCurv{0.0f};
     MPlex5S propErrCurv{0.0f};
 
@@ -291,13 +291,8 @@ namespace mkfit {
       tsChg[N_filled] = prev_state.charge;
     }
 
-    // With Config::useCurvTrackErrors the states hold curvilinear errors, in the first 15 elements.
-    void load_err(const TrackState& st) {
-      if (Config::useCurvTrackErrors)
-        tsErrCurv.copyIn(N_filled, st.errArray());
-      else
-        tsErr.copyIn(N_filled, st.errArray());
-    }
+    // The states hold curvilinear errors, in the first 15 elements.
+    void load_err(const TrackState& st) { tsErrCurv.copyIn(N_filled, st.errArray()); }
 
     void load_hit_module(const Hit& hit, const ModuleInfo& mi) {
       msErr.copyIn(N_filled, hit.errArray());

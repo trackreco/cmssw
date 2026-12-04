@@ -107,8 +107,8 @@ namespace mkfit {
 
     void copyOutParErr(std::vector<CombCandidate> &seed_cand_vec, int N_proc, bool outputProp) const;
 
-    // With Config::useCurvTrackErrors the backward-fit input (m_Err[slot] from bkFitInputTracks()) holds curvilinear
-    // errors: to CCS for the CCS-only steps; and back, m_Err[slot] (CCS) to m_ErrCurv[slot] for the copy-out.
+    // The backward-fit input (m_Err[slot] from bkFitInputTracks()) holds curvilinear errors: to CCS for the CCS-only
+    // steps; and back, m_Err[slot] (CCS) to m_ErrCurv[slot] for the copy-out.
     void trackErrsToCCS(int slot);
     void trackErrsFromCCS(int slot);
 
