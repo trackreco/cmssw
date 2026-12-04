@@ -1570,9 +1570,7 @@ namespace mkfit {
 
     const int iO = outputProp ? iP : iC;
 
-    // m_Err[iO] is CCS (see trackErrsToCCS())
-    trackErrsFromCCS(iO);
-
+    // The errors are copied from m_ErrCurv[iO]: a caller that worked in CCS converts first (trackErrsFromCCS()).
     int itrack = 0;
     for (int i = beg; i < end; ++i, ++itrack) {
       TrackCand &trk = eocss[i][0];
@@ -2093,6 +2091,31 @@ namespace mkfit {
 
   void MkFinder::bkFitPropTracksToPCA(const int N_proc) {
     propagateTracksToPCAZ(N_proc, m_prop_config->pca_prop_pflags);
+  }
+
+  void MkFinder::bkFitPropTracksToPCACurv(const int N_proc) {
+    MPlexQF msZ;
+    pcaZ(msZ);
+    MPlexHV plPnt, plNrm;
+#pragma omp simd
+    for (int n = 0; n < NN; ++n) {
+      plPnt.At(n, 0, 0) = 0.f;
+      plPnt.At(n, 1, 0) = 0.f;
+      plPnt.At(n, 2, 0) = msZ.At(n, 0, 0);
+      plNrm.At(n, 0, 0) = 0.f;
+      plNrm.At(n, 1, 0) = 0.f;
+      plNrm.At(n, 2, 0) = 1.f;
+    }
+    propagateHelixToPlaneMPlex(m_ErrCurv[iC],
+                               m_Par[iC],
+                               m_Chg,
+                               plPnt,
+                               plNrm,
+                               m_ErrCurv[iP],
+                               m_Par[iP],
+                               m_FailFlag,
+                               N_proc,
+                               m_prop_config->pca_prop_pflags);
   }
 
 }  // end namespace mkfit

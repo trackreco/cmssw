@@ -287,7 +287,7 @@ namespace mkfit {
       tsChg[N_filled] = prev_state.charge;
     }
 
-    // The states hold curvilinear errors, in the first 15 elements.
+    // The states hold curvilinear errors.
     void load_err(const TrackState& st) { tsErr.copyIn(N_filled, st.errArray()); }
 
     void load_hit_module(const Hit& hit, const ModuleInfo& mi) {
