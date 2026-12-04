@@ -193,18 +193,14 @@ namespace mkfit {
     const PropagationConfig* prop_config = nullptr;
 
     mini_propagators::InitialStatePlex tsXyz;
-    MPlexLS tsErr{0.0f};  // input (on prev hit) and output (on current hit) [ts - track-state]
+    MPlex5S tsErr{0.0f};  // input (on prev hit) and output (on current hit), curvilinear [ts - track-state]
     MPlexLV tsPar{0.0f};  // ""
     MPlexQI tsChg{0};     // "" Kalman update can flip it through curvature flip
 
     MPlexQF sPerp{0.0f};  // transverse path length, from dalpha in compute_pars(); path_from_perp() makes it 3D
 
-    MPlexLS propErr{0.0f};  // intermediate: propagated from tsErr and used as input to Kalman
+    MPlex5S propErr{0.0f};  // intermediate: propagated from tsErr and used as input to Kalman
     MPlexLV propPar{0.0f};  // sPerp path: input, the search's crossing (compute_pars()); solve-plane path: output
-
-    // tsErr and propErr in curvilinear coordinates, used in their place.
-    MPlex5S tsErrCurv{0.0f};
-    MPlex5S propErrCurv{0.0f};
 
     MPlexQI outFailFlag{0};  // not checked: the crossing is known from the search, or a few cm away within the layer
 
@@ -292,7 +288,7 @@ namespace mkfit {
     }
 
     // The states hold curvilinear errors, in the first 15 elements.
-    void load_err(const TrackState& st) { tsErrCurv.copyIn(N_filled, st.errArray()); }
+    void load_err(const TrackState& st) { tsErr.copyIn(N_filled, st.errArray()); }
 
     void load_hit_module(const Hit& hit, const ModuleInfo& mi) {
       msErr.copyIn(N_filled, hit.errArray());
@@ -324,11 +320,6 @@ namespace mkfit {
     }
 
     void do_kalman_stuff();
-
-  private:
-    // ErrT: MPlexLS (CCS) or MPlex5S (curvilinear).
-    template <class ErrT>
-    void do_kalman_stuff_impl(ErrT& tsE, ErrT& propE);
   };
 
 }  // namespace mkfit

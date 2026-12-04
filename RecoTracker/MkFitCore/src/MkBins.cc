@@ -69,22 +69,10 @@ namespace mkfit {
     }
   }  // namespace
 
-  void MkBins::transport_position_cov(const MPlexLV& par0, const MPlexLS& err0, MkBinTrackCovExtract& tce) const {
-    transport_position_cov_impl(par0, &err0, nullptr, nullptr, tce);
-  }
-
   void MkBins::transport_position_cov(const MPlexLV& par0,
                                       const MPlex5S& err0,
                                       const MPlexQI& chg0,
                                       MkBinTrackCovExtract& tce) const {
-    transport_position_cov_impl(par0, nullptr, &err0, &chg0, tce);
-  }
-
-  void MkBins::transport_position_cov_impl(const MPlexLV& par0,
-                                           const MPlexLS* err0,
-                                           const MPlex5S* err0_curv,
-                                           const MPlexQI* chg0,
-                                           MkBinTrackCovExtract& tce) const {
     // All NN lanes; the caller fills unused ones with a valid state.
     using MPF = MPlexQF;
 
@@ -132,34 +120,26 @@ namespace mkfit {
     J[2][5] = -ak * iptinv;
 
     MPF C[3][3];
-    if (err0_curv) {
-      // C0 in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp): J times the derivatives of the
-      // CCS parameters by the curvilinear ones (jacobianCurvToCCS()). The position ones are the unit
-      // vectors u, v normal to the momentum, which P_in leaves as they are.
-      const MPF dipt_dqp = Matriplex::negate_if_ltz(1.0f / st, *chg0);
-      const MPF dipt_dl = ipt * cot;
-      const MPF u[3] = {-sp, cp, MPF(0.0f)};
-      const MPF v[3] = {-ct * cp, -ct * sp, st};
-      MPF Jc[3][5];
-      for (int r = 0; r < 3; ++r) {
-        Jc[r][0] = J[r][3] * dipt_dqp;
-        Jc[r][1] = J[r][3] * dipt_dl - J[r][5];
-        Jc[r][2] = J[r][4];
-        Jc[r][3] = u[r];
-        Jc[r][4] = v[r];
-      }
-      MPF E[5][5];
-      for (int m = 0; m < 5; ++m)
-        for (int c = m; c < 5; ++c)
-          E[m][c] = E[c][m] = err0_curv->ReduceFixedIJ(m, c);
-      position_cov(Jc, E, C);
-    } else {
-      MPF E[6][6];
-      for (int m = 0; m < 6; ++m)
-        for (int c = m; c < 6; ++c)
-          E[m][c] = E[c][m] = err0->ReduceFixedIJ(m, c);
-      position_cov(J, E, C);
+    // C0 in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp): J times the derivatives of the
+    // CCS parameters by the curvilinear ones (jacobianCurvToCCS()). The position ones are the unit
+    // vectors u, v normal to the momentum, which P_in leaves as they are.
+    const MPF dipt_dqp = Matriplex::negate_if_ltz(1.0f / st, chg0);
+    const MPF dipt_dl = ipt * cot;
+    const MPF u[3] = {-sp, cp, MPF(0.0f)};
+    const MPF v[3] = {-ct * cp, -ct * sp, st};
+    MPF Jc[3][5];
+    for (int r = 0; r < 3; ++r) {
+      Jc[r][0] = J[r][3] * dipt_dqp;
+      Jc[r][1] = J[r][3] * dipt_dl - J[r][5];
+      Jc[r][2] = J[r][4];
+      Jc[r][3] = u[r];
+      Jc[r][4] = v[r];
     }
+    MPF E[5][5];
+    for (int m = 0; m < 5; ++m)
+      for (int c = m; c < 5; ++c)
+        E[m][c] = E[c][m] = err0.ReduceFixedIJ(m, c);
+    position_cov(Jc, E, C);
 
     // Project onto the plane normal to the momentum at m_sp2: P C P.
     const MPF pinv = 1.0f / Matriplex::sqrt(m_sp2.px * m_sp2.px + m_sp2.py * m_sp2.py + m_sp2.pz * m_sp2.pz);
