@@ -689,10 +689,40 @@ void MkFitOutputTrackConverter::convertCandidates(const MkFitOutputWrapper& mkFi
     // Lost hits between the innermost and the outermost hit (beyond them, the navigation below finds the missing
     // ones): the hits the final fit removed as outliers, recorded on their own modules as the CKF fit records its
     // outliers. They follow the valid hits, so the track hits of the hit pattern stay in step with the rec hits.
+    // With exportMissingHits, also the building misses between the same two hits: kHitMissIdx as missing,
+    // kHitInGapIdx as inactive, on the module compatible with the innermost state, with the conservative inside test,
+    // as in MkFitOutputConverter. Not from the state at the previous valid hit: when that hit is on the first sensor of
+    // a module and the miss on its second, that state already lies within the layer and the layer finds no module.
+    // The two sensors of a stack are two mkFit layers but one DetLayer, which the CKF building treats as one layer: a
+    // miss is kept once per DetLayer, and only on a DetLayer where the building found no hit (also not one that the fit
+    // removed as an outlier, which is a lost hit itself). Both sensors give the same lookup, so the first miss decides.
     {
       const auto [firstPos, lastPos] = std::minmax_element(hot.begin(), hot.end());
+      std::vector<const DetLayer*> layersDone;  // with a building hit or a kept miss; filled at the first miss
       for (int pos = *firstPos + 1; pos < *lastPos; ++pos) {
         const auto& lostHoT = cand.getHitOnTrack(pos);
+        if (lostHoT.index == mkfit::Hit::kHitMissIdx || lostHoT.index == mkfit::Hit::kHitInGapIdx) {
+          const auto* missLayer = detLayers.at(lostHoT.layer);
+          if (missLayer == nullptr || missLayer->basicComponents().empty())
+            continue;
+          if (layersDone.empty())
+            for (int p = *firstPos; p <= *lastPos; ++p) {
+              const int idx = cand.getHitOnTrack(p).index;
+              if (idx >= 0 || mkfit::Hit::isFitOutlierIdx(idx))
+                layersDone.push_back(detLayers.at(cand.getHitOnTrack(p).layer));
+            }
+          if (std::find(layersDone.begin(), layersDone.end(), missLayer) != layersDone.end())
+            continue;
+          layersDone.push_back(missLayer);
+          auto const& detWithState = missLayer->compatibleDets(tsosState, propagatorAlong, estimator);
+          if (detWithState.empty())
+            continue;
+          InvalidTrackingRecHit missHit(
+              *detWithState.front().first,
+              lostHoT.index == mkfit::Hit::kHitMissIdx ? TrackingRecHit::missing : TrackingRecHit::inactive);
+          trk.appendHitPattern(missHit, tTopo);
+          continue;
+        }
         if (!mkfit::Hit::isFitOutlierIdx(lostHoT.index))
           continue;
         auto const& hits =
