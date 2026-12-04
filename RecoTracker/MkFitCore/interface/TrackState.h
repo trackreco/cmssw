@@ -43,26 +43,27 @@ namespace mkfit {
     float posPhi() const { return getPhi(x(), y()); }
     float posEta() const { return getEta(posR(), z()); }
 
-    // track state position errors
-    float exx() const { return std::sqrt(errors.At(0, 0)); }
-    float eyy() const { return std::sqrt(errors.At(1, 1)); }
-    float ezz() const { return std::sqrt(errors.At(2, 2)); }
-    float exy() const { return std::sqrt(errors.At(0, 1)); }
-    float exz() const { return std::sqrt(errors.At(0, 2)); }
-    float eyz() const { return std::sqrt(errors.At(1, 2)); }
+    // The errors are the curvilinear covariance (q/p, lambda, phi, x_perp, y_perp), in the first 15 elements of the
+    // 6x6 storage, the rest zero; the parameters are CCS (x, y, z, 1/pT, phi, theta). The CCS error accessors below
+    // compute the CCS covariance elements from them (errCCS()).
+    float errCCS(int i, int j) const;
+    SMatrixSym66 errorsCCS() const;
+    // For a state given with a CCS covariance: converts it to curvilinear, keeps the CCS parameters.
+    void convertErrorsFromCCSToCurvilinear();
 
-    float eposR() const { return std::sqrt(getRadErr2(x(), y(), errors.At(0, 0), errors.At(1, 1), errors.At(0, 1))); }
-    float eposPhi() const { return std::sqrt(getPhiErr2(x(), y(), errors.At(0, 0), errors.At(1, 1), errors.At(0, 1))); }
+    // track state position errors
+    float exx() const { return std::sqrt(errCCS(0, 0)); }
+    float eyy() const { return std::sqrt(errCCS(1, 1)); }
+    float ezz() const { return std::sqrt(errCCS(2, 2)); }
+    float exy() const { return std::sqrt(errCCS(0, 1)); }
+    float exz() const { return std::sqrt(errCCS(0, 2)); }
+    float eyz() const { return std::sqrt(errCCS(1, 2)); }
+
+    float eposR() const { return std::sqrt(getRadErr2(x(), y(), errCCS(0, 0), errCCS(1, 1), errCCS(0, 1))); }
+    float eposPhi() const { return std::sqrt(getPhiErr2(x(), y(), errCCS(0, 0), errCCS(1, 1), errCCS(0, 1))); }
     float eposEta() const {
-      return std::sqrt(getEtaErr2(x(),
-                                  y(),
-                                  z(),
-                                  errors.At(0, 0),
-                                  errors.At(1, 1),
-                                  errors.At(2, 2),
-                                  errors.At(0, 1),
-                                  errors.At(0, 2),
-                                  errors.At(1, 2)));
+      return std::sqrt(getEtaErr2(
+          x(), y(), z(), errCCS(0, 0), errCCS(1, 1), errCCS(2, 2), errCCS(0, 1), errCCS(0, 2), errCCS(1, 2)));
     }
 
     // track state momentum
@@ -76,21 +77,23 @@ namespace mkfit {
     float momEta() const { return getEta(theta()); }
     float p() const { return pT() / std::sin(parameters.At(5)); }
 
-    float einvpT() const { return std::sqrt(errors.At(3, 3)); }
-    float emomPhi() const { return std::sqrt(errors.At(4, 4)); }
-    float etheta() const { return std::sqrt(errors.At(5, 5)); }
-    float epT() const { return std::sqrt(errors.At(3, 3)) / (parameters.At(3) * parameters.At(3)); }
-    float emomEta() const { return std::sqrt(errors.At(5, 5)) / std::sin(parameters.At(5)); }
-    float epxpx() const { return std::sqrt(getPxPxErr2(invpT(), momPhi(), errors.At(3, 3), errors.At(4, 4))); }
-    float epypy() const { return std::sqrt(getPyPyErr2(invpT(), momPhi(), errors.At(3, 3), errors.At(4, 4))); }
-    float epzpz() const { return std::sqrt(getPzPzErr2(invpT(), theta(), errors.At(3, 3), errors.At(5, 5))); }
+    float einvpT() const { return std::sqrt(errCCS(3, 3)); }
+    float emomPhi() const { return std::sqrt(errCCS(4, 4)); }
+    float etheta() const { return std::sqrt(errCCS(5, 5)); }
+    float epT() const { return std::sqrt(errCCS(3, 3)) / (parameters.At(3) * parameters.At(3)); }
+    float emomEta() const { return std::sqrt(errCCS(5, 5)) / std::sin(parameters.At(5)); }
+    float epxpx() const { return std::sqrt(getPxPxErr2(invpT(), momPhi(), errCCS(3, 3), errCCS(4, 4))); }
+    float epypy() const { return std::sqrt(getPyPyErr2(invpT(), momPhi(), errCCS(3, 3), errCCS(4, 4))); }
+    float epzpz() const { return std::sqrt(getPzPzErr2(invpT(), theta(), errCCS(3, 3), errCCS(5, 5))); }
 
     void convertFromCartesianToCCS();
     void convertFromCCSToCartesian();
     SMatrix66 jacobianCCSToCartesian(float invpt, float phi, float theta) const;
     SMatrix66 jacobianCartesianToCCS(float px, float py, float pz) const;
 
-    // convertErrors = false: the parameters only, the (curvilinear) errors are kept as they are
+    // convertErrors = false: the parameters only, the (curvilinear) errors are kept as they are. With
+    // convertErrors = true the errors before and after are those of the two coordinate systems: for a state outside
+    // mkFit's tracks only (curvilinear errors in, CCS out, or the reverse).
     void convertFromGlbCurvilinearToCCS(bool convertErrors = true);
     void convertFromCCSToGlbCurvilinear(bool convertErrors = true);
     //last row/column are zeros

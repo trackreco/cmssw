@@ -872,11 +872,11 @@ namespace mkfit {
 
     cloner.begin_eta_bin(&eoccs, &seed_cand_update_idx, &seed_cand_overlap_idx, &extra_cands, start_seed, n_seeds);
 
-    // With prop-to-plane the candidates hold curvilinear errors during the layer loop: they already do with
-    // Config::useCurvTrackErrors, else they are converted at its start and end.
-    const bool convert_errs = Config::usePropToPlane && !Config::useCurvTrackErrors;
+    // The candidates hold curvilinear errors. Without prop-to-plane the layer loop works in CCS: they are converted
+    // at its start and end.
+    const bool convert_errs = !Config::usePropToPlane;
     if (convert_errs)
-      convertCandErrs(eoccs, start_seed, end_seed, true);
+      convertCandErrs(eoccs, start_seed, end_seed, false);
     mkfndr->m_cand_err_curv = Config::usePropToPlane;
 
     // Loop over layers, starting from after the seed.
@@ -1102,7 +1102,7 @@ namespace mkfit {
     }
 
     if (convert_errs)
-      convertCandErrs(eoccs, start_seed, end_seed, false);
+      convertCandErrs(eoccs, start_seed, end_seed, true);
     mkfndr->m_cand_err_curv = false;
   }
 
@@ -1209,14 +1209,14 @@ namespace mkfit {
           // state survives. scale_errors=false because that state is already
           // fitted; scaling here would inflate its covariance a second time.
           mkfndr->bkFitInputTracks(eoccs, icand, end, false);
-          if (Config::useCurvTrackErrors)
-            mkfndr->trackErrsToCCS(MkBase::iC);
+          mkfndr->trackErrsToCCS(MkBase::iC);
           mkfndr->bkFitPropTracksToPCA(end - icand);
           mkfndr->bkFitOutputTracks(eoccs, icand, end, prop_config.backward_fit_to_pca);
         }
       } else {
-        // input tracks
+        // input tracks; the fit without prop-to-plane works in CCS, bkFitOutputTracks() converts back
         mkfndr->bkFitInputTracks(eoccs, icand, end);
+        mkfndr->trackErrsToCCS(MkBase::iC);
         // fit tracks back to first layer
         mkfndr->bkFitFitTracks(m_job->m_event_of_hits, st_par, end - icand, chi_debug);
 

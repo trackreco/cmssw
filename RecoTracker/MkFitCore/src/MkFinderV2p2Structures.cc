@@ -20,12 +20,7 @@ namespace mkfit {
     inline void copy_err_out(const MPlex5S& err, const int i, float* out) { copyOutErrCurv(err, i, out); }
   }  // namespace
 
-  void KalmanOpArgs::do_kalman_stuff() {
-    if (Config::useCurvTrackErrors)
-      do_kalman_stuff_impl(tsErrCurv, propErrCurv);
-    else
-      do_kalman_stuff_impl(tsErr, propErr);
-  }
+  void KalmanOpArgs::do_kalman_stuff() { do_kalman_stuff_impl(tsErrCurv, propErrCurv); }
 
   template <class ErrT>
   void KalmanOpArgs::do_kalman_stuff_impl(ErrT& tsE, ErrT& propE) {
