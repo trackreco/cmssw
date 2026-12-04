@@ -90,7 +90,7 @@ namespace mkfit {
         if (den <= 0)
           return false;
         cot = (4.f * SZ - S * Z) / den;
-        return std::isfinite(cot) && std::isfinite(R);
+        return isFinite(cot) && isFinite(R);
       }
 
       // the state at hit h, moving away from hit 0. B along +z turns a positive charge clockwise.
@@ -287,7 +287,7 @@ namespace mkfit {
         if (den <= 0)
           return false;
         cot = (fn * SZ - S * Z) / den;
-        return std::isfinite(cot) && std::isfinite(R);
+        return isFinite(cot) && isFinite(R);
       }
 
       // the state at hit h, moving away from hit 0. B along +z turns a positive charge clockwise.
