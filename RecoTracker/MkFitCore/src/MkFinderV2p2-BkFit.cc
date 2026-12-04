@@ -45,7 +45,7 @@ namespace mkfit {
       BkFitTracer(const Event *ev,
                   TrackCand *const *tcands,
                   const MPlexLV &par,
-                  const MPlexLS &err,
+                  const MPlex5S &err,
                   const MPlexQI &chg,
                   int N_proc)
           : m_event(ev) {
@@ -92,8 +92,7 @@ namespace mkfit {
         m_live[i] = true;
       }
 
-      // After the update: par_p / err_p propagated, par_c / err_c updated; curvilinear errors, stored as in
-      // TrackState (the first 15 elements of the 6x6).
+      // After the update: par_p / err_p propagated, par_c / err_c updated; curvilinear errors.
       void on_update(int N_proc,
                      const MPlexLV &par_p,
                      const MPlex5S &err_p,
@@ -147,11 +146,11 @@ namespace mkfit {
 
           TrackState ts;
           par_c.copyOut(i, ts.parArray_nc());
-          copyOutErrCurv(err_c, i, ts.errArray_nc());
+          err_c.copyOut(i, ts.errArray_nc());
           ts.charge = chg[i];
 #ifdef MKFIT_TRACE_KALMAN_DEBUG
           par_p.copyOut(i, bu.propagated_state.parArray_nc());
-          copyOutErrCurv(err_p, i, bu.propagated_state.errArray_nc());
+          err_p.copyOut(i, bu.propagated_state.errArray_nc());
           bu.propagated_state.charge = chg[i];
 #endif
           const int sid = m_event->trace_new_cand_state(m_state[i], m_layer[i], state2bivec3(ts), ts);
@@ -181,7 +180,7 @@ namespace mkfit {
       fit_lay[i] = fit_idx[i] = -1;
 
 #ifdef MKFIT_TRACE
-    BkFitTracer tracer(m_event, m_TrkCand, m_Par[iC], m_Err[iC], m_Chg, N_proc);
+    BkFitTracer tracer(m_event, m_TrkCand, m_Par[iC], m_ErrCurv[iC], m_Chg, N_proc);
 #endif
 
     MPlexHV plNrm{0.0f};  // input detector plane [pl - plane]
@@ -189,11 +188,8 @@ namespace mkfit {
     MPlexHV plPnt{0.0f};  // ""
 
     // Computed at full width, see pad_free_lanes(); only the first N_proc lanes are read out.
-    pad_free_lanes(N_proc, m_Par[iC], m_Err[iC], m_Chg);
-
-    // The fit runs on the curvilinear errors the candidates hold (in the first 15 elements of m_Err[iC], see
-    // bkFitInputTracks()).
-    copyErrCurvFromLS(m_Err[iC], m_ErrCurv[iC]);
+    // The fit runs on the curvilinear errors bkFitInputTracks() packed into m_ErrCurv[iC].
+    pad_free_lanes(N_proc, m_Par[iC], m_ErrCurv[iC], m_Chg);
 
 #if defined(DEBUG_PROP_UPDATE)
     const int DSLOT = 0;
@@ -288,7 +284,7 @@ namespace mkfit {
           ++done_count;
 
           TrackCand &trk = *m_TrkCand[i];
-          copyOutErrCurv(m_ErrCurv[iC], i, trk.errors_nc().Array());
+          m_ErrCurv[iC].copyOut(i, trk.errors_nc().Array());
           m_Par[iC].copyOut(i, trk.parameters_nc().Array());
           trk.setCharge(m_Chg[i]);
           trk.setChi2(m_Chi2[i]);

@@ -123,6 +123,8 @@ namespace mkfit {
       m_CandIdx(imp, 0, 0) = idxs[i].second;
       m_SeedOriginIdx[imp] = tracks[idxs[i].first].seed_origin_index();
     }
+    if (!m_cand_err_curv)
+      convertErrCurvToCCS(m_ErrCurv[iI], m_Par[iI], m_Chg, m_Err[iI]);
   }
 
   void MkFinder::inputTracksAndHits(const std::vector<CombCandidate> &tracks,
@@ -156,6 +158,8 @@ namespace mkfit {
       m_msErr.copyIn(imp, hit.errArray());
       m_msPar.copyIn(imp, hit.posArray());
     }
+    if (!m_cand_err_curv)
+      convertErrCurvToCCS(m_ErrCurv[iI], m_Par[iI], m_Chg, m_Err[iI]);
   }
 
   void MkFinder::inputOverlapHits(const LayerOfHits &layer_of_hits,
@@ -1488,15 +1492,18 @@ namespace mkfit {
   void MkFinder::copyOutParErr(std::vector<CombCandidate> &seed_cand_vec, int N_proc, bool outputProp) const {
     const int iO = outputProp ? iP : iC;
 
+    // The candidates hold curvilinear errors; without m_cand_err_curv the loop worked in CCS.
+    MPlex5S err_ccs_to_curv;
+    if (!m_cand_err_curv)
+      convertErrCCSToCurv(m_Err[iO], m_Par[iO], m_Chg, err_ccs_to_curv);
+    const MPlex5S &err_out = m_cand_err_curv ? m_ErrCurv[iO] : err_ccs_to_curv;
+
     for (int i = 0; i < NN; ++i) {
       if (i < N_proc) {
         TrackCand &cand = seed_cand_vec[m_SeedIdx(i, 0, 0)][m_CandIdx(i, 0, 0)];
 
         // Set the track state to the updated parameters
-        if (m_cand_err_curv)
-          m_ErrCurv[iO].copyOut(i, cand.errors_nc().Array());
-        else
-          m_Err[iO].copyOut(i, cand.errors_nc().Array());
+        err_out.copyOut(i, cand.errors_nc().Array());
         m_Par[iO].copyOut(i, cand.parameters_nc().Array());
         cand.setCharge(m_Chg(i, 0, 0));
 
@@ -1514,10 +1521,7 @@ namespace mkfit {
         m_ErrCurv[iC], m_Par[iC], m_Chg, msRZ, layer_info.is_barrel(), m_Err[iP], m_Par[iP], m_FailFlag, N_proc, pf);
   }
 
-  void MkFinder::trackErrsToCCS(int slot) {
-    copyErrCurvFromLS(m_Err[slot], m_ErrCurv[slot]);
-    convertErrCurvToCCS(m_ErrCurv[slot], m_Par[slot], m_Chg, m_Err[slot]);
-  }
+  void MkFinder::trackErrsToCCS(int slot) { convertErrCurvToCCS(m_ErrCurv[slot], m_Par[slot], m_Chg, m_Err[slot]); }
 
   void MkFinder::trackErrsFromCCS(int slot) { convertErrCCSToCurv(m_Err[slot], m_Par[slot], m_Chg, m_ErrCurv[slot]); }
 
@@ -1551,10 +1555,10 @@ namespace mkfit {
 
     m_Chi2.setVal(0);
 
-    mtp.pack(m_Err[iC], m_Par[iC]);
+    mtp.pack(m_ErrCurv[iC], m_Par[iC]);
 
     if (scale_errors)
-      m_Err[iC].scale(100.0f);
+      m_ErrCurv[iC].scale(100.0f);
   }
 
   //------------------------------------------------------------------------------
@@ -1573,7 +1577,7 @@ namespace mkfit {
     for (int i = beg; i < end; ++i, ++itrack) {
       TrackCand &trk = eocss[i][0];
 
-      copyOutErrCurv(m_ErrCurv[iO], itrack, trk.errors_nc().Array());
+      m_ErrCurv[iO].copyOut(itrack, trk.errors_nc().Array());
       m_Par[iO].copyOut(itrack, trk.parameters_nc().Array());
       trk.setCharge(m_Chg.At(itrack, 0, 0));
 
@@ -1865,8 +1869,7 @@ namespace mkfit {
     print_par_err(iC, DSLOT);
 #endif
 
-    // The fit runs with the error in curvilinear coordinates, which the candidates hold.
-    copyErrCurvFromLS(m_Err[iC], m_ErrCurv[iC]);
+    // The fit runs with the error in curvilinear coordinates, which bkFitInputTracks() packed into m_ErrCurv[iC].
 
     int done_count = 0;
     while (done_count != N_proc) {
@@ -1892,7 +1895,7 @@ namespace mkfit {
           ++done_count;
 
           TrackCand &trk = *m_TrkCand[i];
-          copyOutErrCurv(m_ErrCurv[iC], i, trk.errors_nc().Array());
+          m_ErrCurv[iC].copyOut(i, trk.errors_nc().Array());
           m_Par[iC].copyOut(i, trk.parameters_nc().Array());
           trk.setCharge(m_Chg[i]);
           trk.setChi2(m_Chi2[i]);

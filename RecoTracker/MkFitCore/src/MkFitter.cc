@@ -38,9 +38,8 @@ namespace mkfit {
     }
 
     m_Chi2.setVal(0);
-    mtp.pack(m_Err[iC], m_Par[iC]);
-    m_Err[iC].scale(100.0f);
-    copyErrCurvFromLS(m_Err[iC], m_ErrCurv[iC]);
+    mtp.pack(m_ErrCurv[iC], m_Par[iC]);
+    m_ErrCurv[iC].scale(100.0f);
   }
 
   void MkFitter::bkReFitInputTracks(TrackVec &cands, std::vector<int> inds, int beg, int end, int nFoundHits) {
@@ -73,9 +72,8 @@ namespace mkfit {
     else
       index = iP;
 
-    mtp.pack(m_Err[index], m_Par[index]);
-    m_Err[index].scale(100.0f);
-    copyErrCurvFromLS(m_Err[index], m_ErrCurv[index]);
+    mtp.pack(m_ErrCurv[index], m_Par[index]);
+    m_ErrCurv[index].scale(100.0f);
   }
 
   void MkFitter::reFitOutputTracks(TrackVec &cands, std::vector<int> inds, int beg, int end, int nFoundHits, bool bkw) {
@@ -116,7 +114,7 @@ namespace mkfit {
       }
 
       float *e = trk.errors_nc().Array();
-      copyOutErrCurv(m_ErrCurv[iO], itrack, e);
+      m_ErrCurv[iO].copyOut(itrack, e);
       // A charge flip in the update changes m_Chg, but the track keeps its charge and 1/pT, i.e. its q/p changes
       // sign: flip the q/p row of the error to match (as the conversion to CCS with the new charge and back with
       // the track's does).

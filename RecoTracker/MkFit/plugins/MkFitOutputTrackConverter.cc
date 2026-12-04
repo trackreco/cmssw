@@ -466,7 +466,7 @@ void MkFitOutputTrackConverter::convertCandidates(const MkFitOutputWrapper& mkFi
 
     auto state = cand.state();  // copy because have to modify
     // The errors are curvilinear already: only the parameters are converted.
-    state.convertFromCCSToGlbCurvilinear(false);
+    state.convertFromCCSToGlbCurvilinear();
     const auto& param = state.parameters;
     const auto& err = state.errors;
     AlgebraicSymMatrix55 cov;

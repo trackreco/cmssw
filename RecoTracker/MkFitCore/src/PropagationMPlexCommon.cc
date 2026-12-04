@@ -293,7 +293,7 @@ namespace mkfit {
     jac.aij(4, 2) = sinT;
   }
 
-  // Jacobian from curvilinear to CCS, see TrackState::jacobianCurvilinearToCCS
+  // Jacobian from curvilinear to CCS.
   void jacobianCurvToCCS(const MPlexLV& par, const MPlexQI& chg, MPlex65& jac) {
     namespace mpt = Matriplex;
     using MPF = MPlexQF;
