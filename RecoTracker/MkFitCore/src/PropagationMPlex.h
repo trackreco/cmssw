@@ -98,30 +98,8 @@ namespace mkfit {
 
   // Plane: PropagationMPlexPlane.cc
 
-  void helixAtPlane(const MPlexLV& inPar,
-                    const MPlexQI& inChg,
-                    const MPlexHV& plPnt,
-                    const MPlexHV& plNrm,
-                    MPlexQF& pathL,
-                    MPlexLV& outPar,
-                    MPlexLL& errorProp,
-                    MPlexQI& outFailFlag,
-                    const int N_proc,
-                    const PropagationFlags& pflags);
-
-  void propagateHelixToPlaneMPlex(const MPlexLS& inErr,
-                                  const MPlexLV& inPar,
-                                  const MPlexQI& inChg,
-                                  const MPlexHV& plPnt,
-                                  const MPlexHV& plNrm,
-                                  MPlexLS& outErr,
-                                  MPlexLV& outPar,
-                                  MPlexQI& outFailFlag,
-                                  const int N_proc,
-                                  const PropagationFlags& pflags,
-                                  const MPlexQI* noMatEffPtr = nullptr);
-
-  // The same with the covariance in curvilinear coordinates, transported with the curvilinear Jacobian.
+  // Propagation to the plane (plPnt, plNrm), the covariance in curvilinear coordinates, transported with the
+  // curvilinear Jacobian.
   void propagateHelixToPlaneMPlex(const MPlex5S& inErr,
                                   const MPlexLV& inPar,
                                   const MPlexQI& inChg,

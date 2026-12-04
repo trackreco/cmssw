@@ -44,64 +44,12 @@ namespace mkfit {
       MPlexQI* pzSign = nullptr;
     };
 
-    // Propagation of (inErr, inPar) to the planes (plPnt, plNrm), with material at the destination.
-    void propagate(const MPlexLS& inErr,
-                   const MPlexLV& inPar,
-                   const MPlexQI& inChg,
-                   const MPlexHV& plPnt,
-                   const MPlexHV& plNrm,
-                   MPlexLS& outErr,
-                   MPlexLV& outPar,
-                   MPlexQI& outFailFlag,
-                   const int N_proc,
-                   const Pass& pass,
-                   const MPlexQI* noMatEffPtr,
-                   const ModuleMaterial* modMat);
-
-    // Propagation of (inErr, inPar) to the planes in nSub sub-steps: the parameters through nSub - 1 drifts of
-    // fixed path length s0/nSub (s0 = the first path-length estimate to the plane), each with the field model of a
-    // full step, then onto the plane with the full solve; the covariance with the Jacobian of the whole step;
-    // material at the destination.  split[n] = false keeps lane n as one step.
-    void propagate_sub_steps(const MPlexLS& inErr,
-                             const MPlexLV& inPar,
-                             const MPlexQI& inChg,
-                             const MPlexHV& plPnt,
-                             const MPlexHV& plNrm,
-                             MPlexLS& outErr,
-                             MPlexLV& outPar,
-                             MPlexQI& outFailFlag,
-                             const int N_proc,
-                             const Pass& pass,
-                             const int nSub,
-                             const bool* split,
-                             const MPlexQI* noMatEffPtr,
-                             const ModuleMaterial* modMat);
-
     // Propagation to the hits' planes, then the Kalman update with the hits and its chi2, with the updated covariance
     // in Joseph form.  A negative q/p after the update flips the charge.  With pass.n_sub > 1 the lanes not yet on
     // their plane are propagated in sub-steps.
-    void propagate_update(const MPlexLS& psErr,
-                          const MPlexLV& psPar,
-                          MPlexQI& Chg,
-                          const MPlexHS& msErr,
-                          const MPlexHV& msPar,
-                          const MPlexHV& plNrm,
-                          const MPlexHV& plDir,
-                          const MPlexHV& plPnt,
-                          MPlexLS& outErr,
-                          MPlexLV& outPar,
-                          MPlexQI& outFailFlag,
-                          MPlexQF& outChi2,
-                          const int N_proc,
-                          const Pass& pass,
-                          const MPlexQI* noMatEffPtr,
-                          const MPlexQI* doCPE,
-                          cpe_func cpe_corr_func,
-                          const ModuleMaterial* modMat,
-                          const LocalStatesOut* localStates = nullptr);
-
-    // The same with the covariance in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp), the parameters in
-    // CCS: transported with the curvilinear Jacobian and taken to and from the local frame of the plane directly.
+    // The covariance is in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp), the parameters in CCS: the
+    // covariance is transported with the curvilinear Jacobian and taken to and from the local frame of the plane
+    // directly.
     void propagate_update(const MPlex5S& psErr,
                           const MPlexLV& psPar,
                           MPlexQI& Chg,

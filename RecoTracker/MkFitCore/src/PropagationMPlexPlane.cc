@@ -14,46 +14,10 @@
 #include "RecoTracker/MkFitCore/src/Matriplex/MatriplexDebugPrint.icc"
 #endif
 
-namespace {
-  using namespace mkfit;
-
-  void MultHelixPlaneProp(const MPlexLL& A, const MPlexLS& B, MPlexLL& C) {
-    // C = A * B
-
-    typedef float T;
-    const Matriplex::idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "MultHelixPlaneProp.ah"
-  }
-
-  void MultHelixPlanePropTransp(const MPlexLL& A, const MPlexLL& B, MPlexLS& C) {
-    // C = B * AT;
-
-    typedef float T;
-    const Matriplex::idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "MultHelixPlanePropTransp.ah"
-  }
-
-}  // namespace
-
 // ============================================================================
 // BEGIN STUFF FROM PropagationMPlex.icc
 namespace {
+  using namespace mkfit;
 
   using MPF = MPlexQF;
 
@@ -62,36 +26,6 @@ namespace {
     for (int n = 0; n < NN; ++n)
       b[n] = Config::bFieldFromZR(z[n], hipo(x[n], y[n]), fit);
     return b;
-  }
-
-  void JacErrPropCurv1(const MPlex65& A, const MPlex55& B, MPlex65& C) {
-    // C = A * B
-    typedef float T;
-    const Matriplex::idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "JacErrPropCurv1.ah"
-  }
-
-  void JacErrPropCurv2(const MPlex65& A, const MPlex56& B, MPlexLL& __restrict__ C) {
-    // C = A * B
-    typedef float T;
-    const Matriplex::idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "JacErrPropCurv2.ah"
   }
 
   void parsFromPathL_impl(const MPlexLV& __restrict__ inPar,
@@ -265,57 +199,6 @@ namespace {
       }
     }
 #endif
-  }
-
-  // Transport Jacobian of a helix step of path length s from inPar to outPar, in the field bFld [T]
-  // (Bz along z, the field the step was taken in).
-  void errPropFromPathL_impl(const MPlexLV& __restrict__ inPar,
-                             const MPlexQI& __restrict__ inChg,
-                             const MPlexQF& __restrict__ sinPin,
-                             const MPlexQF& __restrict__ cosPin,
-                             const MPlexQF& __restrict__ sinT,
-                             const MPlexQF& __restrict__ cosT,
-                             const MPlexLV& __restrict__ outPar,
-                             const MPlexQF& __restrict__ bFld,
-                             const MPlexQF& __restrict__ s,
-                             MPlexLL& __restrict__ errorProp,
-                             const int N_proc) {
-    namespace mpt = Matriplex;
-
-    MPlex55 errorPropCurv;
-    MPlexQF sinPout, cosPout;
-    errPropCurvFromPathL_impl(
-        inPar, inChg, sinPin, cosPin, sinT, cosT, outPar, bFld, s, errorPropCurv, sinPout, cosPout, N_proc);
-
-    //now we need jacobians to convert to/from curvilinear and CCS
-    // code from TrackState::jacobianCCSToCurvilinear
-    MPlex56 jacCCS2Curv(0.0f);
-    jacCCS2Curv.aij(0, 3) = mpt::negate_if_ltz(sinT, inChg);
-    jacCCS2Curv.aij(0, 5) = mpt::negate_if_ltz(cosT * inPar(3, 0), inChg);
-    jacCCS2Curv.aij(1, 5) = -1.f;
-    jacCCS2Curv.aij(2, 4) = 1.f;
-    jacCCS2Curv.aij(3, 0) = -sinPin;
-    jacCCS2Curv.aij(3, 1) = cosPin;
-    jacCCS2Curv.aij(4, 0) = -cosPin * cosT;
-    jacCCS2Curv.aij(4, 1) = -sinPin * cosT;
-    jacCCS2Curv.aij(4, 2) = sinT;
-
-    // code from TrackState::jacobianCurvilinearToCCS
-    MPlex65 jacCurv2CCS(0.0f);
-    jacCurv2CCS.aij(0, 3) = -sinPout;
-    jacCurv2CCS.aij(0, 4) = -cosT * cosPout;
-    jacCurv2CCS.aij(1, 3) = cosPout;
-    jacCurv2CCS.aij(1, 4) = -cosT * sinPout;
-    jacCurv2CCS.aij(2, 4) = sinT;
-    jacCurv2CCS.aij(3, 0) = mpt::negate_if_ltz(1.f / sinT, inChg);
-    jacCurv2CCS.aij(3, 1) = outPar(3, 0) * cosT / sinT;
-    jacCurv2CCS.aij(4, 2) = 1.f;
-    jacCurv2CCS.aij(5, 1) = -1.f;
-
-    //need to compute errorProp = jacCurv2CCS*errorPropCurv*jacCCS2Curv
-    MPlex65 tmp;
-    JacErrPropCurv1(jacCurv2CCS, errorPropCurv, tmp);
-    JacErrPropCurv2(tmp, jacCCS2Curv, errorProp);
   }
 
   // from P.Avery's notes (http://www.phys.ufl.edu/~avery/fitting/transport.pdf eq. 5)
@@ -585,19 +468,6 @@ namespace mkfit::plane {
   }
 
   void jacobian(
-      const TrackRef& in, const StartTrig& t, const MPlexLV& outPar, const FieldAt& f, const MPlexQF& s, MPlexLL& J) {
-    errPropFromPathL_impl(in.par, in.chg, t.sinP, t.cosP, t.sinT, t.cosT, outPar, f.b, s, J, in.n_proc);
-  }
-
-  void transport_cov(const MPlexLL& J, const MPlexLS& inErr, MPlexLS& outErr) {
-    // Matriplex version of:
-    // result.errors = ROOT::Math::Similarity(errorProp, outErr);
-    MPlexLL temp{0.0f};
-    MultHelixPlaneProp(J, inErr, temp);
-    MultHelixPlanePropTransp(J, temp, outErr);
-  }
-
-  void jacobian(
       const TrackRef& in, const StartTrig& t, const MPlexLV& outPar, const FieldAt& f, const MPlexQF& s, MPlex55& J) {
     MPlexQF sinPout, cosPout;
     errPropCurvFromPathL_impl(
@@ -643,17 +513,11 @@ namespace mkfit::plane {
   }
 
   void apply_material(
-      const MaterialAt& m, const MPlexHV& plNrm, MPlexLS& err, MPlexLV& par, const int N_proc, const float* ms_ref_p) {
-    applyMaterialEffects(m.radl, m.xi, m.sign, plNrm, err, par, N_proc, ms_ref_p);
-  }
-
-  void apply_material(
       const MaterialAt& m, const MPlexHV& plNrm, MPlex5S& err, MPlexLV& par, const int N_proc, const float* ms_ref_p) {
     applyMaterialEffects(m.radl, m.xi, m.sign, plNrm, err, par, N_proc, ms_ref_p);
   }
 
-  template <class ErrT>
-  void finish_impl(const TrackRef& in, const ErrT& inErr, const MPlexQI& failFlag, MPlexLV& par, ErrT& err) {
+  void finish(const TrackRef& in, const MPlex5S& inErr, const MPlexQI& failFlag, MPlexLV& par, MPlex5S& err) {
     squashPhiMPlex(par, in.n_proc);  // ensure phi is between |pi|
 
     // PROP-FAIL-ENABLE To keep physics changes minimal, we always restore the
@@ -668,59 +532,18 @@ namespace mkfit::plane {
     // }
   }
 
-  void finish(const TrackRef& in, const MPlexLS& inErr, const MPlexQI& failFlag, MPlexLV& par, MPlexLS& err) {
-    finish_impl(in, inErr, failFlag, par, err);
-  }
-
-  void finish(const TrackRef& in, const MPlex5S& inErr, const MPlexQI& failFlag, MPlexLV& par, MPlex5S& err) {
-    finish_impl(in, inErr, failFlag, par, err);
-  }
-
 }  // namespace mkfit::plane
 
 namespace mkfit {
   using namespace plane;
 
-  void helixAtPlane(const MPlexLV& inPar,
-                    const MPlexQI& inChg,
-                    const MPlexHV& plPnt,
-                    const MPlexHV& plNrm,
-                    MPlexQF& pathL,
-                    MPlexLV& outPar,
-                    MPlexLL& errorProp,
-                    MPlexQI& outFailFlag,
-                    const int N_proc,
-                    const PropagationFlags& pflags) {
-    errorProp.setVal(0.f);
-    outFailFlag.setVal(0.f);
-
-    const TrackRef in{inPar, inChg, N_proc};
-    const PlaneRef pl{plPnt, plNrm};
-
-    FieldAt f;
-    field_at_start(in, pflags, f);
-    StartTrig t;
-    start_trig(in, t);
-    PathSolve p;
-    path_solve(in, t, pl, f, p);
-    drift(in, t, f, p.s, outPar);
-    jacobian(in, t, outPar, f, p.s, errorProp);
-    for (int n = 0; n < N_proc; ++n)
-      pathL[n] = p.s[n];
-  }
-
   namespace {
-    // ErrT is MPlexLS (CCS error, CCS Jacobian) or MPlex5S (curvilinear error, curvilinear Jacobian)
-    template <class ErrT>
-    using PlaneJacFor = std::conditional_t<std::is_same_v<ErrT, MPlex5S>, MPlex55, MPlexLL>;
-
-    template <class ErrT>
-    void propagateHelixToPlane_impl(const ErrT& inErr,
+    void propagateHelixToPlane_impl(const MPlex5S& inErr,
                                     const MPlexLV& inPar,
                                     const MPlexQI& inChg,
                                     const MPlexHV& plPnt,
                                     const MPlexHV& plNrm,
-                                    ErrT& outErr,
+                                    MPlex5S& outErr,
                                     MPlexLV& outPar,
                                     MPlexQI& outFailFlag,
                                     const int N_proc,
@@ -732,9 +555,7 @@ namespace mkfit {
       const PlaneRef pl{plPnt, plNrm};
 
       // jacobian() sets every element of the curvilinear Jacobian
-      PlaneJacFor<ErrT> errorProp;
-      if constexpr (!std::is_same_v<ErrT, MPlex5S>)
-        errorProp.setVal(0.0f);
+      MPlex55 errorProp;
       outFailFlag.setVal(0.f);
 
       FieldAt f;
@@ -773,21 +594,6 @@ namespace mkfit {
       finish(in, inErr, outFailFlag, outPar, outErr);
     }
   }  // namespace
-
-  void propagateHelixToPlaneMPlex(const MPlexLS& inErr,
-                                  const MPlexLV& inPar,
-                                  const MPlexQI& inChg,
-                                  const MPlexHV& plPnt,
-                                  const MPlexHV& plNrm,
-                                  MPlexLS& outErr,
-                                  MPlexLV& outPar,
-                                  MPlexQI& outFailFlag,
-                                  const int N_proc,
-                                  const PropagationFlags& pflags,
-                                  const MPlexQI* noMatEffPtr) {
-    propagateHelixToPlane_impl(
-        inErr, inPar, inChg, plPnt, plNrm, outErr, outPar, outFailFlag, N_proc, pflags, noMatEffPtr);
-  }
 
   void propagateHelixToPlaneMPlex(const MPlex5S& inErr,
                                   const MPlexLV& inPar,
