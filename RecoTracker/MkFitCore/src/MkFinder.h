@@ -122,8 +122,8 @@ namespace mkfit {
 
     // scale_errors: inflate the input covariance by 100, i.e. 10x in sigma.
     // Correct when SEEDING the fit; WRONG when
-    // RE-LOADING an already-fitted state, which fit_cands does before the PCA
-    // propagation -- there it would inflate the fitted covariance a second time.
+    // RE-LOADING an already-fitted state, which MkBuilder::propagateToPCA()
+    // does -- there it would inflate the fitted covariance a second time.
     void bkFitInputTracks(EventOfCombCandidates &eocss, int beg, int end, bool scale_errors = true);
     // setChi2Score false copies out parameters, errors and charge only.
     void bkFitOutputTracks(EventOfCombCandidates &eocss, int beg, int end, bool outputProp, bool setChi2Score = true);
@@ -144,9 +144,9 @@ namespace mkfit {
                             const int N_proc,
                             bool chiDebug = false);
 
-    // The fitted iC state to the PCA z (into iP): bkFitPropTracksToPCA() with CCS errors (m_Err), as the fit
-    // without prop-to-plane leaves them; bkFitPropTracksToPCACurv() with the curvilinear ones (m_ErrCurv), onto the
-    // plane z = PCA z.
+    // The fitted iC state to the PCA z (into iP): bkFitPropTracksToPCA() with CCS errors (m_Err), to which
+    // MkBuilder::propagateToPCA() converts without prop-to-plane; bkFitPropTracksToPCACurv() with the curvilinear
+    // ones (m_ErrCurv), onto the plane z = PCA z.
     void bkFitPropTracksToPCA(const int N_proc);
     void bkFitPropTracksToPCACurv(const int N_proc);
 

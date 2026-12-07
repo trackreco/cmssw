@@ -113,6 +113,9 @@ namespace mkfit {
     void findTracksCloneEngine(SteeringParams::IterationType_e iteration_dir = SteeringParams::IT_FwdSearch);
 
     void backwardFit();
+    // With PropagationConfig::propagate_to_pca, takes the best candidate of each seed to the point of closest
+    // approach; called after the backward search, when the candidates are final. Keeps their chi2 and score.
+    void propagateToPCA();
     void fit_cands(MkFinder *mkfndr, int start_cand, int end_cand, int region);
 
     //refit
