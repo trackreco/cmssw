@@ -1001,7 +1001,7 @@ namespace mkfit {
         // XXXX Could also be calcChi2AndUpdate(), then copy-out would have to be done
         // below, choosing appropriate slot (with or without the overlap hit).
         // Probably in a dedicated MkFinder copyOutXyzz function.
-        mkfndr->chi2OfLoadedHit(end - itrack, fnd_foos);
+        mkfndr->chi2OfLoadedHit(end - itrack, layer_of_hits, fnd_foos);
 
         for (int ii = itrack; ii < end; ++ii) {
           const int fi = ii - itrack;

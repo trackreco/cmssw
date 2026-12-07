@@ -166,9 +166,12 @@ namespace mkfit {
                                   const std::vector<UpdateIndices> &idxs,
                                   int beg,
                                   int end) {
-    // Copy overlap hit values in.
+    // Copy overlap hit values in; the hit index also gives its module to packModuleNormDirPnt().
 
     for (int i = beg, imp = 0; i < end; ++i, ++imp) {
+      m_XHitArr(imp, 0, 0) = idxs[i].ovlp_idx;
+      m_XHitSize(imp, 0, 0) = 1;
+
       const Hit &hit = layer_of_hits.refHit(idxs[i].ovlp_idx);
       m_msErr.copyIn(imp, hit.errArray());
       m_msPar.copyIn(imp, hit.posArray());
@@ -1462,14 +1465,32 @@ namespace mkfit {
     // }
   }
 
-  void MkFinder::chi2OfLoadedHit(int N_proc, const FindingFoos &fnd_foos) {
+  void MkFinder::chi2OfLoadedHit(int N_proc, const LayerOfHits &layer_of_hits, const FindingFoos &fnd_foos) {
     // We expect input in iC slots from above function.
     // See comment in MkBuilder::find_tracks_in_layer() about intra / inter flags used here
     // for propagation to the hit.
     clearFailFlag();
-    // The R/Z chi2 needs CCS errors.
-    if (m_cand_err_curv)
-      convertErrCurvToCCS(m_ErrCurv[iC], m_Par[iC], m_Chg, m_Err[iC]);
+    if /*constexpr*/ (Config::usePropToPlane) {
+      // On the module plane of the overlap hit, as the chi2 step of findCandidatesCloneEngine() judges every hit.
+      MPlexHV norm{0.0f}, dir{0.0f}, pnt{0.0f};
+      packModuleNormDirPnt(layer_of_hits, 0, norm, dir, pnt, N_proc);
+      kalmanPropagateAndComputeChi2Plane(m_ErrCurv[iC],
+                                         m_Par[iC],
+                                         m_Chg,
+                                         m_msErr,
+                                         m_msPar,
+                                         norm,
+                                         dir,
+                                         pnt,
+                                         m_Chi2,
+                                         m_Par[iP],
+                                         m_FailFlag,
+                                         N_proc,
+                                         m_prop_config->finding_intra_layer_pflags,
+                                         m_prop_config->finding_requires_propagation_to_hit_pos);
+      return;
+    }
+    // Without prop-to-plane the layer loop works in CCS: m_Err[iC] holds the errors the R/Z chi2 needs.
     (*fnd_foos.m_compute_chi2_foo)(m_Err[iC],
                                    m_Par[iC],
                                    m_Chg,

@@ -103,7 +103,7 @@ namespace mkfit {
 
     void updateWithLoadedHit(int N_proc, const LayerOfHits &layer_of_hits, const FindingFoos &fnd_foos);
 
-    void chi2OfLoadedHit(int N_proc, const FindingFoos &fnd_foos);
+    void chi2OfLoadedHit(int N_proc, const LayerOfHits &layer_of_hits, const FindingFoos &fnd_foos);
 
     void copyOutParErr(std::vector<CombCandidate> &seed_cand_vec, int N_proc, bool outputProp) const;
 
@@ -211,9 +211,8 @@ namespace mkfit {
 
     // Track errors in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp), as the tracks and candidates
     // hold them: the input of every step, and what the prop-to-plane chi2, update and backward fit work on. With
-    // m_cand_err_curv (prop-to-plane) the layer loop of the clone engine works on them and m_Err[iC] is filled from
-    // them only where CCS is needed (overlap chi2); without it, the loop works in CCS (m_Err), converted at input
-    // and output.
+    // m_cand_err_curv (prop-to-plane) the layer loop of the clone engine works on them; without it, the loop works
+    // in CCS (m_Err), converted at input and output.
     MPlex5S m_ErrCurv[2];
     bool m_cand_err_curv = false;
 
