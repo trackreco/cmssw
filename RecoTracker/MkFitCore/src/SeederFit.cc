@@ -440,7 +440,8 @@ namespace mkfit {
                               const SeedHitSource &src,
                               const TrackerInfo &ti,
                               TrackVec &seeds,
-                              SeedFitCounters *counters) {
+                              SeedFitCounters *counters,
+                              bool at_first_hit) {
     SeedFitCounters cnt;
     if (fit.beamline_state == 0 || seeds.empty()) {
       if (counters)
@@ -528,16 +529,22 @@ namespace mkfit {
         err_in = err_out;
         par_in = par_out;
       }
-      // the state at the first hit onto the last hit's module plane, without material
-      for (int i = 0; i < NN; ++i) {
-        const SeedHits &l = L[lane_of[i]];
-        const Hit &h = hit_of(l, l.n - 1);
-        const ModuleInfo &mi = ti[l.lyr[l.n - 1]].module_info(h.detIDinLayer());
-        plNrm.copyIn(i, mi.zdir.Array());
-        plPnt.copyIn(i, mi.pos.Array());
-      }
+      // the state at the first hit onto the last hit's module plane, without material; with at_first_hit it stays
+      // on the first hit's plane
       fail.setVal(0);
-      propagateHelixToPlaneMPlex(err_in, par_in, chg, plPnt, plNrm, err_out, par_out, fail, NN, pf_nomat);
+      if (at_first_hit) {
+        err_out = err_in;
+        par_out = par_in;
+      } else {
+        for (int i = 0; i < NN; ++i) {
+          const SeedHits &l = L[lane_of[i]];
+          const Hit &h = hit_of(l, l.n - 1);
+          const ModuleInfo &mi = ti[l.lyr[l.n - 1]].module_info(h.detIDinLayer());
+          plNrm.copyIn(i, mi.zdir.Array());
+          plPnt.copyIn(i, mi.pos.Array());
+        }
+        propagateHelixToPlaneMPlex(err_in, par_in, chg, plPnt, plNrm, err_out, par_out, fail, NN, pf_nomat);
+      }
       for (int i = 0; i < N; ++i) {
         if (L[i].n < 2)
           continue;

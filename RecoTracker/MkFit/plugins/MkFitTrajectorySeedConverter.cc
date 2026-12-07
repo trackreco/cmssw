@@ -12,7 +12,9 @@
 #include "DataFormats/TrajectorySeed/interface/TrajectorySeedCollection.h"
 #include "DataFormats/TrackingRecHit/interface/TrackingRecHit.h"
 #include "MagneticField/Engine/interface/MagneticField.h"
+#include "MagneticField/UniformEngine/interface/UniformMagneticField.h"
 #include "MagneticField/Records/interface/IdealMagneticFieldRecord.h"
+#include "TrackingTools/GeomPropagators/interface/AnalyticalPropagator.h"
 #include "TrackingTools/GeomPropagators/interface/Propagator.h"
 #include "TrackingTools/Records/interface/TrackingComponentsRecord.h"
 #include "TrackingTools/TrajectoryParametrization/interface/CurvilinearTrajectoryError.h"
@@ -29,6 +31,7 @@
 #include "RecoTracker/MkFitCore/interface/Track.h"
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"
 
+#include <cmath>
 #include <vector>
 
 // mkFit seeds (from MkFitSeederProducer) as CMSSW TrajectorySeeds: the seed's hits as the cluster's
@@ -86,7 +89,11 @@ void MkFitTrajectorySeedConverter::fillDescriptions(edm::ConfigurationDescriptio
   desc.add("mkFitSeedsBeamline", edm::InputTag{})
       ->setComment("If set: the same mkFit seeds, in the same order, with the state for consumers at the beam line "
                    "(MkFitSeederProducer 'beamline'); then also put out their TrajectorySeeds ('beamline'), one to one "
-                   "with the main ones. A seed whose state fails to convert in either is dropped from both.");
+                   "with the main ones. A seed whose state fails to convert in either is dropped from both. Their "
+                   "state is on the first hit's module (MkFitSeederProducer): it is carried onto the last hit's module "
+                   "in a uniform field equal to the field's z component where it crosses that module, the field in "
+                   "which a consumer takes it from there back to the beam line (TrackFromSeedProducer), so that the "
+                   "two steps close.");
   desc.add("propagatorAlong", edm::ESInputTag{"", "PropagatorWithMaterial"});
   desc.add("propagatorOpposite", edm::ESInputTag{"", "PropagatorWithMaterialOpposite"});
   descriptions.addWithDefaultLabel(desc);
@@ -109,8 +116,8 @@ void MkFitTrajectorySeedConverter::produce(edm::StreamID, edm::Event& iEvent, co
     throw cms::Exception("LogicError") << "MkFitTrajectorySeedConverter: " << beamlineSeeds->size()
                                        << " beam-line seeds for " << seeds.size() << " seeds";
   TrajectorySeedCollection outBeamline;
-  // a seed's state, onto its last hit's module surface; invalid if it cannot be converted
-  auto toSurface = [&](const mkfit::Track& seed, const GeomDet* lastDet) {
+  // a seed's state as a FreeTrajectoryState in the given field; invalid errors if not positive definite
+  auto freeState = [&](const mkfit::Track& seed, const MagneticField* field) {
     auto state = seed.state();
     state.convertFromCCSToGlbCurvilinear();
     const auto& par = state.parameters;
@@ -118,16 +125,44 @@ void MkFitTrajectorySeedConverter::produce(edm::StreamID, edm::Event& iEvent, co
     for (int i = 0; i < 5; ++i)
       for (int j = i; j < 5; ++j)
         cov[i][j] = state.errors.At(i, j);
-    const FreeTrajectoryState fts(
+    return FreeTrajectoryState(
         GlobalTrajectoryParameters(
-            GlobalPoint(par[0], par[1], par[2]), GlobalVector(par[3], par[4], par[5]), state.charge, &mf),
+            GlobalPoint(par[0], par[1], par[2]), GlobalVector(par[3], par[4], par[5]), state.charge, field),
         CurvilinearTrajectoryError(cov));
+  };
+  // a seed's state, onto its last hit's module surface; invalid if it cannot be converted
+  auto toSurface = [&](const mkfit::Track& seed, const GeomDet* lastDet) {
+    const auto fts = freeState(seed, &mf);
     if (!fts.curvilinearError().posDef())
       return TrajectoryStateOnSurface();
     auto tsos = propagatorAlong.propagate(fts, lastDet->surface());
     if (!tsos.isValid())
       tsos = propagatorOpposite.propagate(fts, lastDet->surface());
     return tsos;
+  };
+  // the distance of a seed's state from a module's plane, in cm
+  auto offPlane = [](const mkfit::Track& seed, const GeomDet* det) {
+    const auto& par = seed.state().parameters;
+    return std::abs(det->surface().toLocal(GlobalPoint(par[0], par[1], par[2])).z());
+  };
+  constexpr float kOnPlane = 0.01f;
+  // a beam-line seed's state, from its first hit's module onto its last hit's: first in the field map, for the
+  // point where it crosses that module, then in a uniform field equal to the field's z component there, which is
+  // the field TrackFromSeedProducer's step from there to the beam line takes; so the two steps close
+  auto toSurfaceFromFirst = [&](const mkfit::Track& seed, const GeomDet* lastDet) {
+    const auto probe = toSurface(seed, lastDet);
+    if (!probe.isValid())
+      return probe;
+    const UniformMagneticField uniform(mf.inTesla(probe.globalPosition()).z());
+    const AnalyticalPropagator along(&uniform, alongMomentum), opposite(&uniform, oppositeToMomentum);
+    const auto fts = freeState(seed, &uniform);
+    auto tsos = along.propagate(fts, lastDet->surface());
+    if (!tsos.isValid())
+      tsos = opposite.propagate(fts, lastDet->surface());
+    if (!tsos.isValid())
+      return tsos;
+    // the local parameters and errors, evaluated while the uniform field exists, on the field map
+    return TrajectoryStateOnSurface(tsos.localParameters(), tsos.localError(), lastDet->surface(), &mf);
   };
   TrajectorySeedCollection out;
   out.reserve(seeds.size());
@@ -136,6 +171,7 @@ void MkFitTrajectorySeedConverter::produce(edm::StreamID, edm::Event& iEvent, co
   std::vector<mkfit::SeedQuality> outQuality;
   outQuality.reserve(quality.size());
   int nFailed = 0;
+  int nBeamlineNotFirst = 0;
 
   for (unsigned int is = 0; is < seeds.size(); ++is) {
     const mkfit::Track& seed = seeds[is];
@@ -161,7 +197,15 @@ void MkFitTrajectorySeedConverter::produce(edm::StreamID, edm::Event& iEvent, co
     // the state, at the last hit: mkFit's CCS state to a curvilinear FreeTrajectoryState, as
     // MkFitOutputConverter converts a candidate, then onto the last hit's module surface
     const auto tsos = toSurface(seed, lastDet);
-    const auto tsosBeamline = doBeamline ? toSurface((*beamlineSeeds)[is], lastDet) : TrajectoryStateOnSurface();
+    // the beam-line state is on the first hit's module plane; a seed whose inward fit failed kept its forward state,
+    // on the last hit's
+    TrajectoryStateOnSurface tsosBeamline;
+    if (doBeamline) {
+      const mkfit::Track& bl = (*beamlineSeeds)[is];
+      const bool fromFirst = offPlane(bl, recHits.front().det()) < kOnPlane && !(offPlane(bl, lastDet) < kOnPlane);
+      tsosBeamline = fromFirst ? toSurfaceFromFirst(bl, lastDet) : toSurface(bl, lastDet);
+      nBeamlineNotFirst += !fromFirst;
+    }
     if (!tsos.isValid() || (doBeamline && !tsosBeamline.isValid())) {
       ++nFailed;
       continue;
@@ -182,6 +226,11 @@ void MkFitTrajectorySeedConverter::produce(edm::StreamID, edm::Event& iEvent, co
   if (nFailed > 0)
     edm::LogInfo("MkFitTrajectorySeedConverter")
         << nFailed << " of " << seeds.size() << " seeds failed the state conversion and were dropped";
+  if (nBeamlineNotFirst > 0)
+    edm::LogInfo("MkFitTrajectorySeedConverter")
+        << nBeamlineNotFirst << " of " << seeds.size()
+        << " beam-line states were not on their first hit's module plane (a failed inward fit) and were converted "
+           "from where they were";
 
   iEvent.emplace(seedPutToken_, std::move(out));
   if (doBeamline)
