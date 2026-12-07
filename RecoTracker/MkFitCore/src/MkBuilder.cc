@@ -1160,9 +1160,11 @@ namespace mkfit {
           // after its own copy-out. The TrackCands are the only place its final
           // state survives. scale_errors=false because that state is already
           // fitted; scaling here would inflate its covariance a second time.
+          // The re-load resets the chi2, so the output keeps the chi2 and the
+          // score the fit's copy-out set (setChi2Score=false).
           mkfndr->bkFitInputTracks(eoccs, icand, end, false);
           mkfndr->bkFitPropTracksToPCACurv(end - icand);
-          mkfndr->bkFitOutputTracks(eoccs, icand, end, prop_config.backward_fit_to_pca);
+          mkfndr->bkFitOutputTracks(eoccs, icand, end, prop_config.backward_fit_to_pca, false);
         }
       } else {
         // input tracks; the fit without prop-to-plane works in CCS, converted back before the output

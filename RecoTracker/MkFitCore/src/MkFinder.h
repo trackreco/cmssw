@@ -125,7 +125,8 @@ namespace mkfit {
     // RE-LOADING an already-fitted state, which fit_cands does before the PCA
     // propagation -- there it would inflate the fitted covariance a second time.
     void bkFitInputTracks(EventOfCombCandidates &eocss, int beg, int end, bool scale_errors = true);
-    void bkFitOutputTracks(EventOfCombCandidates &eocss, int beg, int end, bool outputProp);
+    // setChi2Score false copies out parameters, errors and charge only.
+    void bkFitOutputTracks(EventOfCombCandidates &eocss, int beg, int end, bool outputProp, bool setChi2Score = true);
 
     void bkFitFitTracks(const EventOfHits &eventofhits,
                         const SteeringParams &st_par,

@@ -1584,7 +1584,7 @@ namespace mkfit {
 
   //------------------------------------------------------------------------------
 
-  void MkFinder::bkFitOutputTracks(EventOfCombCandidates &eocss, int beg, int end, bool outputProp) {
+  void MkFinder::bkFitOutputTracks(EventOfCombCandidates &eocss, int beg, int end, bool outputProp, bool setChi2Score) {
     // Only copy out track params / errors / chi2, all the rest is ok.
 
     // XXXX - where will rejected hits get removed?
@@ -1600,9 +1600,11 @@ namespace mkfit {
       m_Par[iO].copyOut(itrack, trk.parameters_nc().Array());
       trk.setCharge(m_Chg.At(itrack, 0, 0));
 
-      trk.setChi2(m_Chi2(itrack, 0, 0));
-      if (isFinite(trk.chi2())) {
-        trk.setScore(getScoreCand(m_steering_params->m_post_bkfit_track_scorer, trk));
+      if (setChi2Score) {
+        trk.setChi2(m_Chi2(itrack, 0, 0));
+        if (isFinite(trk.chi2())) {
+          trk.setScore(getScoreCand(m_steering_params->m_post_bkfit_track_scorer, trk));
+        }
       }
     }
   }
