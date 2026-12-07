@@ -194,7 +194,9 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
     mkfit::TrackVec beamline = seeds;
     mkfit::SeederConfig::Fit fit = seederConfig.fit;
     fit.beamline_state = 1;
-    mkfit::seeder_beamline_states(fit, src, trackerInfo, beamline);
+    // the state stays on the first hit's module plane: the converter carries it onto the last hit's module in the
+    // field in which the pixel tracks take it back to the beam line
+    mkfit::seeder_beamline_states(fit, src, trackerInfo, beamline, nullptr, true);
     iEvent.emplace(beamlinePutToken_, std::move(beamline), quality);
   }
   iEvent.emplace(putToken_, std::move(seeds), std::move(quality));
