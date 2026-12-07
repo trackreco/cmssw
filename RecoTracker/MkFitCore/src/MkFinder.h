@@ -177,6 +177,11 @@ namespace mkfit {
     int num_inside_minus_one_hits(const int mslot) const { return m_NInsideMinusOneHits(mslot, 0, 0); }
 
     void print_par_err(int corp, int mslot) const;
+#if defined(DEBUG_BACKWARD_FIT)
+    // The x, y, z errors in um of the propagated state (m_Par[iP], m_ErrCurv[iP], charge chg) of lane i on the plane
+    // with normal plNrm, for the backward fits' BKF_OVERLAP printouts.
+    void bkfit_dbg_pos_err_um(int i, const MPlexHV &plNrm, int chg, float err_um[3]) const;
+#endif
 
     //----------------------------------------------------------------------------
 

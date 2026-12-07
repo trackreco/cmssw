@@ -397,13 +397,15 @@ namespace mkfit {
       bool debug = true;
       const char beg_cur_sep = '/'; // set to ' ' root parsable printouts
       for (int i = 0; i < N_proc; ++i) {
-        if (chiDebug && last_hit_ptr[i]) {
+        if (chiDebug && fit_node[i] >= 0) {
           TrackCand &bb = *m_TrkCand[i];
           int ti = iP;
           float chi = tmp_chi2.At(i, 0, 0);
           float chi_prnt = std::isfinite(chi) ? chi : -9;
           const int layer = last_layer[i];
           const LayerOfHits &L = eventofhits[layer];
+          float err_um[3];
+          bkfit_dbg_pos_err_um(i, plNrm, chg_prev[i], err_um);
 
 #if defined(MKFIT_STANDALONE)
           const MCHitInfo &mchi = m_event->simHitsInfo_[last_hit_ptr[i]->mcHitID()];
@@ -429,11 +431,7 @@ namespace mkfit {
 #if defined(MKFIT_STANDALONE)
               mchi.mcTrackID(),
 #endif
-              // The following three can get negative / prouce nans in e2s.
-              // std::abs the args for FPE hunt.
-              e2s(std::abs(m_Err[ti].At(i, 0, 0))),
-              e2s(std::abs(m_Err[ti].At(i, 1, 1))),
-              e2s(std::abs(m_Err[ti].At(i, 2, 2))),  // sx_t sy_t sz_t -- track errors
+              err_um[0], err_um[1], err_um[2],  // sx_t sy_t sz_t -- track errors on the module plane
               1e4f * hipo(m_msPar.At(i, 0, 0) - m_Par[ti].At(i, 0, 0),
                                 m_msPar.At(i, 1, 0) - m_Par[ti].At(i, 1, 0)),  // d_xy
               1e4f * (m_msPar.At(i, 2, 0) - m_Par[ti].At(i, 2, 0))             // d_z
