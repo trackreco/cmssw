@@ -1619,6 +1619,19 @@ namespace mkfit {
 
   //------------------------------------------------------------------------------
 
+#if defined(DEBUG_BACKWARD_FIT)
+  void MkFinder::bkfit_dbg_pos_err_um(int i, const MPlexHV &plNrm, int chg, float err_um[3]) const {
+    TrackState ts;
+    m_Par[iP].copyOut(i, ts.parameters.Array());
+    m_ErrCurv[iP].copyOut(i, ts.errors.Array());
+    ts.charge = chg;
+    const TrackErrCCS e = ts.errCCS(SVector3(plNrm.constAt(i, 0, 0), plNrm.constAt(i, 1, 0), plNrm.constAt(i, 2, 0)));
+    err_um[0] = 1e4f * e.exx();
+    err_um[1] = 1e4f * e.eyy();
+    err_um[2] = 1e4f * e.ezz();
+  }
+#endif
+
   void MkFinder::print_par_err(int corp, int mslot) const {
 #ifdef DEBUG
     printf("Parameters:\n");
@@ -1896,6 +1909,7 @@ namespace mkfit {
     while (done_count != N_proc) {
 #if defined(DEBUG_BACKWARD_FIT)
       const Hit *last_hit_ptr[NN];
+      int last_layer[NN];
 #endif
 
       int fitNode[NN];  // HoT node fitted in this step, -1 if none
@@ -1956,6 +1970,7 @@ namespace mkfit {
 
 #ifdef DEBUG_BACKWARD_FIT
           last_hit_ptr[i] = &hit;
+          last_layer[i] = layer;
 #endif
 #if defined(DEBUG_PROP_UPDATE)
           DSLOT_layer = layer;
@@ -2040,11 +2055,15 @@ namespace mkfit {
       bool debug = true;
       const char beg_cur_sep = '/'; // set to ' ' root parsable printouts
       for (int i = 0; i < N_proc; ++i) {
-        if (chiDebug && last_hit_ptr[i]) {
+        if (chiDebug && fitNode[i] >= 0) {
           TrackCand &bb = *m_TrkCand[i];
           int ti = iP;
           float chi = tmp_chi2.At(i, 0, 0);
           float chi_prnt = std::isfinite(chi) ? chi : -9;
+          const int layer = last_layer[i];
+          const LayerOfHits &L = eventofhits[layer];
+          float err_um[3];
+          bkfit_dbg_pos_err_um(i, plNrm, chgPrev[i], err_um);
 
 #if defined(MKFIT_STANDALONE)
           const MCHitInfo &mchi = m_event->simHitsInfo_[last_hit_ptr[i]->mcHitID()];
@@ -2070,11 +2089,7 @@ namespace mkfit {
 #if defined(MKFIT_STANDALONE)
               mchi.mcTrackID(),
 #endif
-              // The following three can get negative / prouce nans in e2s.
-              // std::abs the args for FPE hunt.
-              e2s(std::abs(m_Err[ti].At(i, 0, 0))),
-              e2s(std::abs(m_Err[ti].At(i, 1, 1))),
-              e2s(std::abs(m_Err[ti].At(i, 2, 2))),  // sx_t sy_t sz_t -- track errors
+              err_um[0], err_um[1], err_um[2],  // sx_t sy_t sz_t -- track errors on the module plane
               1e4f * hipo(m_msPar.At(i, 0, 0) - m_Par[ti].At(i, 0, 0),
                                 m_msPar.At(i, 1, 0) - m_Par[ti].At(i, 1, 0)),  // d_xy
               1e4f * (m_msPar.At(i, 2, 0) - m_Par[ti].At(i, 2, 0))             // d_z
