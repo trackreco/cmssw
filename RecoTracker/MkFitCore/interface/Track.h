@@ -65,11 +65,6 @@ namespace mkfit {
     float momEta() const { return state_.momEta(); }
     float theta() const { return state_.theta(); }
 
-    // track state momentum errors
-    float epT() const { return state_.epT(); }
-    float emomPhi() const { return state_.emomPhi(); }
-    float emomEta() const { return state_.emomEta(); }
-
     // ------------------------------------------------------------------------
 
     int charge() const { return state_.charge; }
@@ -564,28 +559,6 @@ namespace mkfit {
     in.penalize_tail_holes = true;
     in.in_find_candidates = true;
     return score_func(in);
-  }
-
-  template <typename Vector>
-  inline void squashPhiGeneral(Vector& v) {
-    const int i = v.kSize - 2;  // phi index
-    v[i] = squashPhiGeneral(v[i]);
-  }
-
-  //https://github.com/cms-sw/cmssw/blob/09c3fce6626f70fd04223e7dacebf0b485f73f54/SimTracker/TrackAssociatorProducers/plugins/getChi2.cc#L23
-  template <typename Vector, typename Matrix>
-  float computeHelixChi2(const Vector& simV, const Vector& recoV, const Matrix& recoM, const bool diagOnly = false) {
-    Vector diffV = recoV - simV;
-    if (diffV.kSize > 2)
-      squashPhiGeneral(diffV);
-
-    Matrix recoM_tmp = recoM;
-    if (diagOnly)
-      diagonalOnly(recoM_tmp);
-    int invFail(0);
-    const Matrix recoMI = recoM_tmp.InverseFast(invFail);
-
-    return ROOT::Math::Dot(diffV * recoMI, diffV) / (diffV.kSize - 1);
   }
 
   void print(const TrackState& s);

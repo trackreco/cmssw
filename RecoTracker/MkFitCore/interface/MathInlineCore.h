@@ -9,10 +9,6 @@ namespace mkfit {
   inline T sqr(T x) {
     return x * x;
   }
-  template <typename T>
-  inline T cube(T x) {
-    return x * x * x;
-  }
 
   inline float hipo(float x, float y) { return std::sqrt(x * x + y * y); }
 
