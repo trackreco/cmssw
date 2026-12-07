@@ -1112,6 +1112,44 @@ namespace mkfit {
     });
   }
 
+  void MkBuilder::propagateToPCA() {
+    const PropagationConfig &prop_config = m_job->m_trk_info.prop_config();
+    if (!prop_config.propagate_to_pca)
+      return;
+
+    EventOfCombCandidates &eoccs = m_event_of_comb_cands;
+    // v2p2 always propagates to planes, whatever Config::usePropToPlane says.
+    const bool curv = Config::usePropToPlane || m_cands_from_v2p2;
+
+    TBB_PARALLEL_FOR_EACH(m_job->regions_begin(), m_job->regions_end(), [&](int region) {
+      const RegionOfSeedIndices rosi(m_seedEtaSeparators, region);
+
+      const int adaptiveSPT = std::clamp(
+          Config::numThreadsEvents * eoccs.size() / Config::numThreadsFinder + 1, 4, Config::numSeedsPerTask);
+
+      TBB_PARALLEL_FOR(rosi.tbb_blk_rng_std(adaptiveSPT), [&](const tbb::blocked_range<int> &cands) {
+        auto mkfndr = g_exe_ctx.m_finders.makeOrGet();
+        mkfndr->setup_bkfit(prop_config, m_job->m_iter_config, m_job->steering_params(region), m_event);
+
+        for (int icand = cands.begin(); icand < cands.end(); icand += NN) {
+          const int end = std::min(icand + NN, cands.end());
+          // The candidates' states are fitted: no error scaling.
+          mkfndr->bkFitInputTracks(eoccs, icand, end, false);
+          if (curv) {
+            mkfndr->bkFitPropTracksToPCACurv(end - icand);
+          } else {
+            // The propagation to the PCA without prop-to-plane works in CCS.
+            mkfndr->trackErrsToCCS(MkBase::iC);
+            mkfndr->bkFitPropTracksToPCA(end - icand);
+            mkfndr->trackErrsFromCCS(MkBase::iP);
+          }
+          // The input resets the chi2: keep the chi2 and the score the fit and the backward search set.
+          mkfndr->bkFitOutputTracks(eoccs, icand, end, true, false);
+        }
+      });
+    });
+  }
+
   void MkBuilder::fit_cands(MkFinder *mkfndr, int start_cand, int end_cand, int region) {
     EventOfCombCandidates &eoccs = m_event_of_comb_cands;
     const SteeringParams &st_par = m_job->steering_params(region);
@@ -1152,20 +1190,6 @@ namespace mkfit {
         } else
           mkfndr->bkFitFitTracksProp2Plane(m_job->m_event_of_hits, st_par, end - icand, chi_debug);
         // tracks are put back into correcponding TrackCand when finsihed in the above function
-        // now move one last time to PCA
-        if (prop_config.backward_fit_to_pca) {
-          // Re-load is REQUIRED, not redundant: the fit loop does not mask
-          // finished lanes -- propagate/update/chargeFlip all run over N_proc
-          // until the slowest lane drains -- so a lane's registers are clobbered
-          // after its own copy-out. The TrackCands are the only place its final
-          // state survives. scale_errors=false because that state is already
-          // fitted; scaling here would inflate its covariance a second time.
-          // The re-load resets the chi2, so the output keeps the chi2 and the
-          // score the fit's copy-out set (setChi2Score=false).
-          mkfndr->bkFitInputTracks(eoccs, icand, end, false);
-          mkfndr->bkFitPropTracksToPCACurv(end - icand);
-          mkfndr->bkFitOutputTracks(eoccs, icand, end, prop_config.backward_fit_to_pca, false);
-        }
       } else {
         // input tracks; the fit without prop-to-plane works in CCS, converted back before the output
         mkfndr->bkFitInputTracks(eoccs, icand, end);
@@ -1173,13 +1197,8 @@ namespace mkfit {
         // fit tracks back to first layer
         mkfndr->bkFitFitTracks(m_job->m_event_of_hits, st_par, end - icand, chi_debug);
 
-        // now move one last time to PCA
-        if (prop_config.backward_fit_to_pca) {
-          mkfndr->bkFitPropTracksToPCA(end - icand);
-        }
-
-        mkfndr->trackErrsFromCCS(prop_config.backward_fit_to_pca ? MkBase::iP : MkBase::iC);
-        mkfndr->bkFitOutputTracks(eoccs, icand, end, prop_config.backward_fit_to_pca);
+        mkfndr->trackErrsFromCCS(MkBase::iC);
+        mkfndr->bkFitOutputTracks(eoccs, icand, end, false);
       }
 
 #ifdef DEBUG_FINAL_FIT
