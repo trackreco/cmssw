@@ -112,8 +112,9 @@ namespace mkfit {
     void trackErrsToCCS(int slot);
     void trackErrsFromCCS(int slot);
 
-    // Propagation of the iC state to the layer for the hit selection, from the curvilinear errors: parameters as
-    // with the CCS propagation to R / Z; of m_Err[iP] only the position block is set.
+    // Propagation of the iC state to the layer for the hit selection, from the curvilinear errors: parameters from
+    // the mini-propagators' closed-form helix in the field at the start point; of m_Err[iP] only the position
+    // block is set.
     void propagateTracksToLayerCurv(const LayerInfo &layer_info, int N_proc, const PropagationFlags &pf);
 
     //----------------------------------------------------------------------------

@@ -6,6 +6,7 @@
 
 #include "PropagationMPlex.h"
 #include "PlaneSteps.h"
+#include "MiniPropagators.h"
 
 //#define DEBUG
 #include "Debug.h"
@@ -760,21 +761,35 @@ namespace mkfit {
                                        const PropagationFlags& pflags) {
     outPar = inPar;
 
-    // Parameters as in propagateHelixToRMPlex() / propagateHelixToZMPlex().
-    MPlexQF pathIn;
-    if (isBarrel)
-      helixAtRFromIterativeCCSParOnly(inPar, inChg, msRZ, outPar, pathIn, outFailFlag, N_proc, pflags);
-    else {
-      MPlexLL dummyErrorProp;
-      helixAtZ(inPar, inChg, msRZ, outPar, dummyErrorProp, outFailFlag, N_proc, pflags);
-      pathIn = msRZ;
-    }
-
     // The field of the plane propagation: at the start point.
     const TrackRef in{inPar, inChg, N_proc};
     FieldAt f;
     field_at_start(in, pflags, f);
     const MPlexQF bF = Const::sol_over_100 * f.b;
+
+    // Parameters: the mini-propagators' closed-form helix to the layer's r or z, in the same field. pathIn is what
+    // the kernel takes: the signed transverse path k pT alpha in the barrel, the target z in the endcap. A radius the
+    // helix cannot reach fails the lane.
+    namespace mp = mini_propagators;
+    const mp::InitialStatePlex isp(inPar, inChg, f.b);
+    mp::StatePlex sp;
+    MPlexQF pathIn;
+    if (isBarrel) {
+      isp.propagate_to_r(mp::PA_Exact, msRZ, sp, true, N_proc);
+      pathIn = sp.dalpha / (isp.inv_k * isp.inv_pt);
+    } else {
+      isp.propagate_to_z(mp::PA_Exact, msRZ, sp, true, N_proc);
+      pathIn = msRZ;
+    }
+    for (int n = 0; n < N_proc; ++n) {
+      outPar(n, 0, 0) = sp.x[n];
+      outPar(n, 1, 0) = sp.y[n];
+      outPar(n, 2, 0) = sp.z[n];
+      outPar(n, 4, 0) = std::atan2(sp.py[n], sp.px[n]);
+      // Fail flag 2: the radius is not reachable. Flag 1 (landed further than kReachTolerance from it, round-off)
+      // keeps the lane.
+      outFailFlag(n, 0, 0) = sp.fail_flag[n] == 2 ? 1 : 0;
+    }
     MPlexHV plNrm;
     if (isBarrel)
       layerPosErrCurvKernel<true>(inErr, inPar, inChg, outPar, pathIn, bF, outErr, plNrm);

@@ -64,16 +64,6 @@ namespace mkfit {
                                 const int N_proc,
                                 const PropagationFlags& pflags);
 
-  // Parameters only, bitwise identical to helixAtRFromIterativeCCS(); pathD = transverse path length.
-  void helixAtRFromIterativeCCSParOnly(const MPlexLV& inPar,
-                                       const MPlexQI& inChg,
-                                       const MPlexQF& msRad,
-                                       MPlexLV& outPar,
-                                       MPlexQF& pathD,
-                                       MPlexQI& outFailFlag,
-                                       const int N_proc,
-                                       const PropagationFlags& pflags);
-
   // Endcap / Z: PropagationMPlexEndcap.cc
 
   void propagateHelixToZMPlex(const MPlexLS& inErr,
@@ -113,9 +103,10 @@ namespace mkfit {
                                   const MPlexQI* noMatEffPtr = nullptr);
 
   // Propagation to the layer (R for barrel, Z for endcap) for the hit selection, with curvilinear input errors.
-  // The parameters are exactly those of propagateHelixToRMPlex() / propagateHelixToZMPlex(). Of outErr only the
-  // position block (x, y, z) is filled: the curvilinear error transported along the path, projected on the layer
-  // surface along the track direction (what the CCS propagation to R / Z gives). The rest of outErr is not set.
+  // The parameters come from the mini-propagators' closed-form helix (propagate_to_r(), propagate_to_z()) in the
+  // field at the start point. Of outErr only the position block (x, y, z) is filled: the curvilinear error
+  // transported along the path, projected on the layer surface along the track direction (what the CCS
+  // propagation to R / Z gives). The rest of outErr is not set.
   void propagateHelixToLayerPosErrCurv(const MPlex5S& inErr,
                                        const MPlexLV& inPar,
                                        const MPlexQI& inChg,
