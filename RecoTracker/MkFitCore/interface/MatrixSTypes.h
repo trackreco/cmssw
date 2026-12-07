@@ -25,16 +25,6 @@ namespace mkfit {
   typedef ROOT::Math::SMatrix<float, 6, 2> SMatrix62;
 
   template <typename Matrix>
-  inline void diagonalOnly(Matrix& m) {
-    for (int r = 0; r < m.kRows; r++) {
-      for (int c = 0; c < m.kCols; c++) {
-        if (r != c)
-          m[r][c] = 0.f;
-      }
-    }
-  }
-
-  template <typename Matrix>
   void dumpMatrix(Matrix m, const char* pfx0 = "", const char* pfxN = "") {
     for (int r = 0; r < m.kRows; ++r) {
       std::cout << (r == 0 ? pfx0 : pfxN);

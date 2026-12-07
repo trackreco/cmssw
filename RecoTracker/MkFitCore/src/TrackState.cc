@@ -5,73 +5,80 @@
 namespace mkfit {
 
   //==============================================================================
-  // TrackState
+  // TrackErrCCS
   //==============================================================================
 
-  namespace {
-    // Row i of the Jacobian from curvilinear (q/p, lambda, phi, x_perp, y_perp) to CCS (x, y, z, 1/pT, phi, theta)
-    // at the CCS parameters: at most two non-zero elements, v[0] and v[1] at curvilinear indices k[0] and k[1].
-    // The same elements as jacobianCurvToCCS() in PropagationMPlexCommon.cc.
-    struct JacRowCurvToCCS {
-      int n = 0;
-      int k[2];
-      float v[2];
-      void add(int kk, float vv) {
-        k[n] = kk;
-        v[n] = vv;
-        ++n;
-      }
-    };
+  TrackErrCCS::TrackErrCCS(const TrackState& s, const SVector3& n)
+      : m_x(s.x()), m_y(s.y()), m_invpt(s.invpT()), m_theta(s.theta()) {
+    const float phi = s.momPhi(), theta = s.theta();
+    const float sinP = std::sin(phi), cosP = std::cos(phi), sinT = std::sin(theta), cosT = std::cos(theta);
+    // The curvilinear frame: t along the momentum, U the x_perp and V the y_perp direction.
+    const float t[3] = {sinT * cosP, sinT * sinP, cosT};
+    const float U[3] = {-sinP, cosP, 0.f};
+    const float V[3] = {-cosT * cosP, -cosT * sinP, sinT};
+    const float nU = n.At(0) * U[0] + n.At(1) * U[1];
+    const float nV = n.At(0) * V[0] + n.At(1) * V[1] + n.At(2) * V[2];
+    float nt = n.At(0) * t[0] + n.At(1) * t[1] + n.At(2) * t[2];
+    const float ntmin = 1e-6f * std::sqrt(n.At(0) * n.At(0) + n.At(1) * n.At(1) + n.At(2) * n.At(2));
+    if (std::abs(nt) < ntmin)
+      nt = std::copysign(ntmin, nt);
+    // ds = dsU x_perp + dsV y_perp.
+    const float dsU = -nU / nt, dsV = -nV / nt;
+    // phi turns by dphi/ds = inv_k / p, inv_k = -q 0.01 sol Bz (as in MiniPropagators), 1/p = sin(theta) / pT.
+    const float bz = Config::bFieldFromZR(s.z(), std::hypot(s.x(), s.y()));
+    const float q = s.charge < 0 ? -1.f : 1.f;
+    const float kappa = -q * 0.01f * Const::sol * bz * s.invpT() * sinT;
 
-    JacRowCurvToCCS jacRowCurvToCCS(int i, const SVector6 &par, short charge) {
-      JacRowCurvToCCS r;
-      const float phi = par.At(4), theta = par.At(5);
-      switch (i) {
-        case 0:
-          r.add(3, -std::sin(phi));
-          r.add(4, -std::cos(theta) * std::cos(phi));
-          break;
-        case 1:
-          r.add(3, std::cos(phi));
-          r.add(4, -std::cos(theta) * std::sin(phi));
-          break;
-        case 2:
-          r.add(4, std::sin(theta));
-          break;
-        case 3: {
-          const float sinT = std::sin(theta);
-          r.add(0, (charge < 0 ? -1.f : 1.f) / sinT);
-          r.add(1, par.At(3) * std::cos(theta) / sinT);
-          break;
-        }
-        case 4:
-          r.add(2, 1.f);
-          break;
-        case 5:
-          r.add(1, -1.f);
-          break;
-      }
-      return r;
+    // The Jacobian from curvilinear (q/p, lambda, phi, x_perp, y_perp) to CCS on the plane. With ds = 0 its rows
+    // are those of jacobianCurvToCCS() in PropagationMPlexCommon.cc.
+    ROOT::Math::SMatrix<float, 6, 5> J;
+    for (int k = 0; k < 3; ++k) {
+      J(k, 3) = U[k] + t[k] * dsU;
+      J(k, 4) = V[k] + t[k] * dsV;
     }
-  }  // namespace
-
-  float TrackState::errCCS(int i, int j) const {
-    const JacRowCurvToCCS a = jacRowCurvToCCS(i, parameters, charge);
-    const JacRowCurvToCCS b = jacRowCurvToCCS(j, parameters, charge);
-    float sum = 0.f;
-    for (int p = 0; p < a.n; ++p)
-      for (int q = 0; q < b.n; ++q)
-        sum += a.v[p] * b.v[q] * errors.At(a.k[p], b.k[q]);
-    return sum;
-  }
-
-  SMatrixSym66 TrackState::errorsCCS() const {
-    SMatrixSym66 e;
+    J(3, 0) = q / sinT;
+    J(3, 1) = s.invpT() * cosT / sinT;
+    J(4, 2) = 1.f;
+    J(4, 3) = kappa * dsU;
+    J(4, 4) = kappa * dsV;
+    J(5, 1) = -1.f;
     for (int i = 0; i < 6; ++i)
-      for (int j = 0; j <= i; ++j)
-        e.At(i, j) = errCCS(i, j);
-    return e;
+      for (int k = 0; k < 5; ++k)
+        m_jac[i][k] = J(i, k);
+    m_curv = s.errors;
+    m_cov = ROOT::Math::Similarity(J, s.errors);
+
+    const SMatrixSym55& e = s.errors;
+    m_var_ds = dsU * dsU * e.At(3, 3) + 2.f * dsU * dsV * e.At(3, 4) + dsV * dsV * e.At(4, 4);
   }
+
+  float TrackErrCCS::sigmaOfRows(const float a[5]) const {
+    float v = 0.f;
+    for (int i = 0; i < 5; ++i)
+      for (int j = 0; j < 5; ++j)
+        v += a[i] * m_curv.At(i, j) * a[j];
+    return std::sqrt(v);
+  }
+
+  float TrackErrCCS::eposR() const {
+    const float r = std::hypot(m_x, m_y);
+    float a[5];
+    for (int k = 0; k < 5; ++k)
+      a[k] = (m_x * m_jac[0][k] + m_y * m_jac[1][k]) / r;
+    return sigmaOfRows(a);
+  }
+
+  float TrackErrCCS::eposPhi() const {
+    const float r2 = m_x * m_x + m_y * m_y;
+    float a[5];
+    for (int k = 0; k < 5; ++k)
+      a[k] = (-m_y * m_jac[0][k] + m_x * m_jac[1][k]) / r2;
+    return sigmaOfRows(a);
+  }
+
+  //==============================================================================
+  // TrackState
+  //==============================================================================
 
   void TrackState::setErrorsFromCCS(const SMatrixSym66& ccs) {
     const float invpt = parameters.At(3);
@@ -97,21 +104,6 @@ namespace mkfit {
     parameters.At(3) = 1.f / pt;
     parameters.At(4) = phi;
     parameters.At(5) = theta;
-  }
-
-  void TrackState::convertFromCCSToCartesian() {
-    //assume we are currently in ccs coordinates and want to move to cartesian
-    const float invpt = parameters.At(3);
-    const float phi = parameters.At(4);
-    const float theta = parameters.At(5);
-    const float pt = 1.f / invpt;
-    float cosP = std::cos(phi);
-    float sinP = std::sin(phi);
-    float cosT = std::cos(theta);
-    float sinT = std::sin(theta);
-    parameters.At(3) = cosP * pt;
-    parameters.At(4) = sinP * pt;
-    parameters.At(5) = cosT * pt / sinT;
   }
 
   SMatrix66 TrackState::jacobianCartesianToCCS(float px, float py, float pz) const {
@@ -143,7 +135,7 @@ namespace mkfit {
   }
 
   void TrackState::convertFromCCSToGlbCurvilinear() {
-    // The same as convertFromCCSToCartesian(): the errors are curvilinear in either representation.
+    // Parameters only, CCS to Cartesian momentum: the errors are curvilinear in either representation.
     const float invpt = parameters.At(3);
     const float phi = parameters.At(4);
     const float theta = parameters.At(5);
