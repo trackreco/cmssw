@@ -28,6 +28,7 @@
   <use name="Geometry/TrackerGeometryBuilder"/>
   <use name="MagneticField/Portable"/>
   <use name="MagneticField/Engine"/>
+  <use name="MagneticField/UniformEngine"/>
   <use name="MagneticField/Records"/>
   <use name="PhysicsTools/TensorFlow"/>
   <use name="RecoTracker/MkFit"/>
