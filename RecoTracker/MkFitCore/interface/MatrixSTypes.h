@@ -6,6 +6,7 @@
 namespace mkfit {
 
   typedef ROOT::Math::SMatrix<float, 6, 6, ROOT::Math::MatRepSym<float, 6> > SMatrixSym66;
+  typedef ROOT::Math::SMatrix<float, 5, 5, ROOT::Math::MatRepSym<float, 5> > SMatrixSym55;
   typedef ROOT::Math::SMatrix<float, 6> SMatrix66;
   typedef ROOT::Math::SVector<float, 6> SVector6;
 
@@ -22,16 +23,6 @@ namespace mkfit {
 
   typedef ROOT::Math::SMatrix<float, 2, 6> SMatrix26;
   typedef ROOT::Math::SMatrix<float, 6, 2> SMatrix62;
-
-  template <typename Matrix>
-  inline void diagonalOnly(Matrix& m) {
-    for (int r = 0; r < m.kRows; r++) {
-      for (int c = 0; c < m.kCols; c++) {
-        if (r != c)
-          m[r][c] = 0.f;
-      }
-    }
-  }
 
   template <typename Matrix>
   void dumpMatrix(Matrix m, const char* pfx0 = "", const char* pfxN = "") {

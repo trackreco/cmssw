@@ -64,16 +64,6 @@ namespace mkfit {
                                 const int N_proc,
                                 const PropagationFlags& pflags);
 
-  // Parameters only, bitwise identical to helixAtRFromIterativeCCS(); pathD = transverse path length.
-  void helixAtRFromIterativeCCSParOnly(const MPlexLV& inPar,
-                                       const MPlexQI& inChg,
-                                       const MPlexQF& msRad,
-                                       MPlexLV& outPar,
-                                       MPlexQF& pathD,
-                                       MPlexQI& outFailFlag,
-                                       const int N_proc,
-                                       const PropagationFlags& pflags);
-
   // Endcap / Z: PropagationMPlexEndcap.cc
 
   void propagateHelixToZMPlex(const MPlexLS& inErr,
@@ -98,30 +88,8 @@ namespace mkfit {
 
   // Plane: PropagationMPlexPlane.cc
 
-  void helixAtPlane(const MPlexLV& inPar,
-                    const MPlexQI& inChg,
-                    const MPlexHV& plPnt,
-                    const MPlexHV& plNrm,
-                    MPlexQF& pathL,
-                    MPlexLV& outPar,
-                    MPlexLL& errorProp,
-                    MPlexQI& outFailFlag,
-                    const int N_proc,
-                    const PropagationFlags& pflags);
-
-  void propagateHelixToPlaneMPlex(const MPlexLS& inErr,
-                                  const MPlexLV& inPar,
-                                  const MPlexQI& inChg,
-                                  const MPlexHV& plPnt,
-                                  const MPlexHV& plNrm,
-                                  MPlexLS& outErr,
-                                  MPlexLV& outPar,
-                                  MPlexQI& outFailFlag,
-                                  const int N_proc,
-                                  const PropagationFlags& pflags,
-                                  const MPlexQI* noMatEffPtr = nullptr);
-
-  // The same with the covariance in curvilinear coordinates, transported with the curvilinear Jacobian.
+  // Propagation to the plane (plPnt, plNrm), the covariance in curvilinear coordinates, transported with the
+  // curvilinear Jacobian.
   void propagateHelixToPlaneMPlex(const MPlex5S& inErr,
                                   const MPlexLV& inPar,
                                   const MPlexQI& inChg,
@@ -135,9 +103,10 @@ namespace mkfit {
                                   const MPlexQI* noMatEffPtr = nullptr);
 
   // Propagation to the layer (R for barrel, Z for endcap) for the hit selection, with curvilinear input errors.
-  // The parameters are exactly those of propagateHelixToRMPlex() / propagateHelixToZMPlex(). Of outErr only the
-  // position block (x, y, z) is filled: the curvilinear error transported along the path, projected on the layer
-  // surface along the track direction (what the CCS propagation to R / Z gives). The rest of outErr is not set.
+  // The parameters come from the mini-propagators' closed-form helix (propagate_to_r(), propagate_to_z()) in the
+  // field at the start point. Of outErr only the position block (x, y, z) is filled: the curvilinear error
+  // transported along the path, projected on the layer surface along the track direction (what the CCS
+  // propagation to R / Z gives). The rest of outErr is not set.
   void propagateHelixToLayerPosErrCurv(const MPlex5S& inErr,
                                        const MPlexLV& inPar,
                                        const MPlexQI& inChg,
@@ -182,16 +151,6 @@ namespace mkfit {
   void jacobianCurvToCCS(const MPlexLV& par, const MPlexQI& chg, MPlex65& jac);
   void convertErrCCSToCurv(const MPlexLS& inErr, const MPlexLV& par, const MPlexQI& chg, MPlex5S& outErr);
   void convertErrCurvToCCS(const MPlex5S& inErr, const MPlexLV& par, const MPlexQI& chg, MPlexLS& outErr);
-
-  // Curvilinear track errors are stored in the first 15 elements of the 6x6 storage, the rest zero
-  // (Config::useCurvTrackErrors). Packed into an MPlexLS, the 5x5 is its first 15 elements.
-  inline void copyErrCurvFromLS(const MPlexLS& in, MPlex5S& out) {
-    std::copy(in.fArray, in.fArray + MPlex5S::kTotSize, out.fArray);
-  }
-  inline void copyOutErrCurv(const MPlex5S& err, const int i, float* out) {
-    err.copyOut(i, out);
-    std::fill(out + MPlex5S::kSize, out + MPlexLS::kSize, 0.f);
-  }
 
   void MultHelixPropFull(const MPlexLL& A, const MPlexLS& B, MPlexLL& C);
   void MultHelixPropTranspFull(const MPlexLL& A, const MPlexLL& B, MPlexLS& C);

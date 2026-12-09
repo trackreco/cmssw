@@ -102,33 +102,6 @@ namespace mkfit {
   // Input / Output TracksAndHitIdx
   //==============================================================================
 
-  void MkFinder::inputTracksAndHitIdx(const std::vector<Track> &tracks, int beg, int end, bool inputProp) {
-    // Assign track parameters to initial state and copy hit values in.
-
-    // This might not be true for the last chunk!
-    // assert(end - beg == NN);
-
-    const int iI = inputProp ? iP : iC;
-
-    for (int i = beg, imp = 0; i < end; ++i, ++imp) {
-      copy_in(tracks[i], imp, iI);
-    }
-  }
-
-  void MkFinder::inputTracksAndHitIdx(
-      const std::vector<Track> &tracks, const std::vector<int> &idxs, int beg, int end, bool inputProp, int mp_offset) {
-    // Assign track parameters to initial state and copy hit values in.
-
-    // This might not be true for the last chunk!
-    // assert(end - beg == NN);
-
-    const int iI = inputProp ? iP : iC;
-
-    for (int i = beg, imp = mp_offset; i < end; ++i, ++imp) {
-      copy_in(tracks[idxs[i]], imp, iI);
-    }
-  }
-
   void MkFinder::inputTracksAndHitIdx(const std::vector<CombCandidate> &tracks,
                                       const std::vector<std::pair<int, int>> &idxs,
                                       int beg,
@@ -150,6 +123,8 @@ namespace mkfit {
       m_CandIdx(imp, 0, 0) = idxs[i].second;
       m_SeedOriginIdx[imp] = tracks[idxs[i].first].seed_origin_index();
     }
+    if (!m_cand_err_curv)
+      convertErrCurvToCCS(m_ErrCurv[iI], m_Par[iI], m_Chg, m_Err[iI]);
   }
 
   void MkFinder::inputTracksAndHits(const std::vector<CombCandidate> &tracks,
@@ -183,64 +158,23 @@ namespace mkfit {
       m_msErr.copyIn(imp, hit.errArray());
       m_msPar.copyIn(imp, hit.posArray());
     }
+    if (!m_cand_err_curv)
+      convertErrCurvToCCS(m_ErrCurv[iI], m_Par[iI], m_Chg, m_Err[iI]);
   }
 
   void MkFinder::inputOverlapHits(const LayerOfHits &layer_of_hits,
                                   const std::vector<UpdateIndices> &idxs,
                                   int beg,
                                   int end) {
-    // Copy overlap hit values in.
+    // Copy overlap hit values in; the hit index also gives its module to packModuleNormDirPnt().
 
     for (int i = beg, imp = 0; i < end; ++i, ++imp) {
+      m_XHitArr(imp, 0, 0) = idxs[i].ovlp_idx;
+      m_XHitSize(imp, 0, 0) = 1;
+
       const Hit &hit = layer_of_hits.refHit(idxs[i].ovlp_idx);
       m_msErr.copyIn(imp, hit.errArray());
       m_msPar.copyIn(imp, hit.posArray());
-    }
-  }
-
-  void MkFinder::inputTracksAndHitIdx(const std::vector<CombCandidate> &tracks,
-                                      const std::vector<std::pair<int, IdxChi2List>> &idxs,
-                                      int beg,
-                                      int end,
-                                      bool inputProp) {
-    // Assign track parameters to initial state and copy hit values in.
-
-    // This might not be true for the last chunk!
-    // assert(end - beg == NN);
-
-    const int iI = inputProp ? iP : iC;
-
-    for (int i = beg, imp = 0; i < end; ++i, ++imp) {
-      const TrackCand &trk = tracks[idxs[i].first][idxs[i].second.trkIdx];
-
-      copy_in(trk, imp, iI);
-
-      m_SeedIdx(imp, 0, 0) = idxs[i].first;
-      m_CandIdx(imp, 0, 0) = idxs[i].second.trkIdx;
-      m_SeedOriginIdx[imp] = tracks[idxs[i].first].seed_origin_index();
-    }
-  }
-
-  void MkFinder::outputTracksAndHitIdx(std::vector<Track> &tracks, int beg, int end, bool outputProp) const {
-    // Copies requested track parameters into Track objects.
-    // The tracks vector should be resized to allow direct copying.
-
-    const int iO = outputProp ? iP : iC;
-
-    for (int i = beg, imp = 0; i < end; ++i, ++imp) {
-      copy_out(tracks[i], imp, iO);
-    }
-  }
-
-  void MkFinder::outputTracksAndHitIdx(
-      std::vector<Track> &tracks, const std::vector<int> &idxs, int beg, int end, bool outputProp) const {
-    // Copies requested track parameters into Track objects.
-    // The tracks vector should be resized to allow direct copying.
-
-    const int iO = outputProp ? iP : iC;
-
-    for (int i = beg, imp = 0; i < end; ++i, ++imp) {
-      copy_out(tracks[idxs[i]], imp, iO);
     }
   }
 
@@ -1155,155 +1089,6 @@ namespace mkfit {
     }  //itrack
   }
 
-  //==============================================================================
-  // AddBestHit - Best Hit Track Finding
-  //==============================================================================
-
-  void MkFinder::addBestHit(const LayerOfHits &layer_of_hits, const int N_proc, const FindingFoos &fnd_foos) {
-    // debug = true;
-
-    MatriplexHitPacker mhp(layer_of_hits.hitArray());
-
-    float minChi2[NN];
-    int bestHit[NN];
-    int maxSize = 0;
-
-    // Determine maximum number of hits for tracks in the collection.
-    for (int it = 0; it < NN; ++it) {
-      if (it < N_proc) {
-        if (m_XHitSize[it] > 0) {
-          maxSize = std::max(maxSize, m_XHitSize[it]);
-        }
-      }
-
-      bestHit[it] = -1;
-      minChi2[it] = getHitSelDynamicChi2Cut(it, iP);
-    }
-
-    for (int hit_cnt = 0; hit_cnt < maxSize; ++hit_cnt) {
-      //fixme what if size is zero???
-
-      mhp.reset();
-
-      //#pragma omp simd doesn't vectorize with current compilers
-      for (int itrack = 0; itrack < NN; ++itrack) {
-        if (itrack < N_proc && hit_cnt < m_XHitSize[itrack]) {
-          mhp.addInputAt(itrack, layer_of_hits.refHit(m_XHitArr.At(itrack, hit_cnt, 0)));
-        }
-      }
-
-      mhp.pack(m_msErr, m_msPar);
-
-      //now compute the chi2 of track state vs hit
-      MPlexQF outChi2;
-      MPlexLV tmpPropPar;
-      clearFailFlag();
-      (*fnd_foos.m_compute_chi2_foo)(m_Err[iP],
-                                     m_Par[iP],
-                                     m_Chg,
-                                     m_msErr,
-                                     m_msPar,
-                                     outChi2,
-                                     tmpPropPar,
-                                     m_FailFlag,
-                                     N_proc,
-                                     m_prop_config->finding_intra_layer_pflags,
-                                     m_prop_config->finding_requires_propagation_to_hit_pos);
-
-      //update best hit in case chi2<minChi2
-#pragma omp simd
-      for (int itrack = 0; itrack < NN; ++itrack) {
-        if (itrack < N_proc && hit_cnt < m_XHitSize[itrack]) {
-          const float chi2 = std::abs(outChi2[itrack]);  //fixme negative chi2 sometimes...
-          dprint("chi2=" << chi2 << " minChi2[itrack]=" << minChi2[itrack]);
-          if (chi2 < minChi2[itrack]) {
-            minChi2[itrack] = chi2;
-            bestHit[itrack] = m_XHitArr.At(itrack, hit_cnt, 0);
-          }
-        }
-      }
-    }  // end loop over hits
-
-    //#pragma omp simd
-    for (int itrack = 0; itrack < NN; ++itrack) {
-      if (itrack >= N_proc) {
-        continue;
-      }
-
-      if (m_XWsrResult[itrack].m_wsr == WSR_Outside) {
-        // Why am I doing this?
-        m_msErr.setDiagonal3x3(itrack, 666);
-        m_msPar(itrack, 0, 0) = m_Par[iP](itrack, 0, 0);
-        m_msPar(itrack, 1, 0) = m_Par[iP](itrack, 1, 0);
-        m_msPar(itrack, 2, 0) = m_Par[iP](itrack, 2, 0);
-
-        // XXXX If not in gap, should get back the old track params. But they are gone ...
-        // Would actually have to do it right after SelectHitIndices where updated params are still ok.
-        // Here they got screwed during hit matching.
-        // So, I'd store them there (into propagated params) and retrieve them here.
-        // Or we decide not to care ...
-
-        continue;
-      }
-
-      //fixme decide what to do in case no hit found
-      if (bestHit[itrack] >= 0) {
-        const Hit &hit = layer_of_hits.refHit(bestHit[itrack]);
-        const float chi2 = minChi2[itrack];
-
-        dprint("ADD BEST HIT FOR TRACK #"
-               << itrack << std::endl
-               << "prop x=" << m_Par[iP].constAt(itrack, 0, 0) << " y=" << m_Par[iP].constAt(itrack, 1, 0) << std::endl
-               << "copy in hit #" << bestHit[itrack] << " x=" << hit.position()[0] << " y=" << hit.position()[1]);
-
-        m_msErr.copyIn(itrack, hit.errArray());
-        m_msPar.copyIn(itrack, hit.posArray());
-        m_Chi2(itrack, 0, 0) += chi2;
-
-        add_hit(itrack, bestHit[itrack], layer_of_hits.layer_id());
-      } else {
-        int fake_hit_idx = Hit::kHitMissIdx;
-
-        if (m_XWsrResult[itrack].m_wsr == WSR_Edge) {
-          // YYYYYY Config::store_missed_layers
-          fake_hit_idx = Hit::kHitEdgeIdx;
-        } else if (num_all_minus_one_hits(itrack)) {
-          fake_hit_idx = Hit::kHitStopIdx;
-        }
-
-        dprint("ADD FAKE HIT FOR TRACK #" << itrack << " withinBounds=" << (fake_hit_idx != Hit::kHitEdgeIdx)
-                                          << " r=" << hipo(m_Par[iP](itrack, 0, 0), m_Par[iP](itrack, 1, 0)));
-
-        m_msErr.setDiagonal3x3(itrack, 666);
-        m_msPar(itrack, 0, 0) = m_Par[iP](itrack, 0, 0);
-        m_msPar(itrack, 1, 0) = m_Par[iP](itrack, 1, 0);
-        m_msPar(itrack, 2, 0) = m_Par[iP](itrack, 2, 0);
-        // Don't update chi2
-
-        add_hit(itrack, fake_hit_idx, layer_of_hits.layer_id());
-      }
-    }
-
-    // Update the track parameters with this hit. (Note that some calculations
-    // are already done when computing chi2. Not sure it's worth caching them?)
-
-    dprint("update parameters");
-    clearFailFlag();
-    (*fnd_foos.m_update_param_foo)(m_Err[iP],
-                                   m_Par[iP],
-                                   m_Chg,
-                                   m_msErr,
-                                   m_msPar,
-                                   m_Err[iC],
-                                   m_Par[iC],
-                                   m_FailFlag,
-                                   N_proc,
-                                   m_prop_config->finding_intra_layer_pflags,
-                                   m_prop_config->finding_requires_propagation_to_hit_pos);
-
-    dprint("m_Par[iP](0,0,0)=" << m_Par[iP](0, 0, 0) << " m_Par[iC](0,0,0)=" << m_Par[iC](0, 0, 0));
-  }
-
   //=======================================================
   // isStripQCompatible : check if prop is consistent with the barrel/endcap strip length
   //=======================================================
@@ -1370,279 +1155,6 @@ namespace mkfit {
     const float qCorr = pcm * qSF;
     dprint("pcm " << pcm << " * " << qSF << " = " << qCorr << " vs " << pcmMin);
     return qCorr > pcmMin;
-  }
-
-  //==============================================================================
-  // FindCandidates - Standard Track Finding
-  //==============================================================================
-
-  void MkFinder::findCandidates(const LayerOfHits &layer_of_hits,
-                                std::vector<std::vector<TrackCand>> &tmp_candidates,
-                                const int offset,
-                                const int N_proc,
-                                const FindingFoos &fnd_foos) {
-    // bool debug = true;
-
-    MatriplexHitPacker mhp(layer_of_hits.hitArray());
-
-    int maxSize = 0;
-
-    // Determine maximum number of hits for tracks in the collection.
-    for (int it = 0; it < NN; ++it) {
-      if (it < N_proc) {
-        if (m_XHitSize[it] > 0) {
-          maxSize = std::max(maxSize, m_XHitSize[it]);
-        }
-      }
-    }
-
-    dprintf("FindCandidates max hits to process=%d\n", maxSize);
-
-    int nHitsAdded[NN]{};
-    bool isTooLargeCluster[NN]{false};
-
-    for (int hit_cnt = 0; hit_cnt < maxSize; ++hit_cnt) {
-      mhp.reset();
-
-      int charge_pcm[NN];
-
-      //#pragma omp simd doesn't vectorize with current compilers
-      for (int itrack = 0; itrack < NN; ++itrack) {
-        if (itrack < N_proc && hit_cnt < m_XHitSize[itrack]) {
-          const auto &hit = layer_of_hits.refHit(m_XHitArr.At(itrack, hit_cnt, 0));
-          mhp.addInputAt(itrack, hit);
-          charge_pcm[itrack] = hit.chargePerCM();
-        }
-      }
-
-      mhp.pack(m_msErr, m_msPar);
-
-      //now compute the chi2 of track state vs hit
-      MPlexQF outChi2;
-      MPlexLV propPar;
-      clearFailFlag();
-
-      if /*constexpr*/ (Config::usePropToPlane) {
-        // Maybe could use 2 matriplex packers ... ModuleInfo has 3 * SVector3 and uint
-        MPlexHV norm, dir, pnt;
-        packModuleNormDirPnt(layer_of_hits, hit_cnt, norm, dir, pnt, N_proc);
-        kalmanPropagateAndComputeChi2Plane(m_Err[iP],
-                                           m_Par[iP],
-                                           m_Chg,
-                                           m_msErr,
-                                           m_msPar,
-                                           norm,
-                                           dir,
-                                           pnt,
-                                           outChi2,
-                                           propPar,
-                                           m_FailFlag,
-                                           N_proc,
-                                           m_prop_config->finding_intra_layer_pflags,
-                                           m_prop_config->finding_requires_propagation_to_hit_pos);
-      } else {
-        (*fnd_foos.m_compute_chi2_foo)(m_Err[iP],
-                                       m_Par[iP],
-                                       m_Chg,
-                                       m_msErr,
-                                       m_msPar,
-                                       outChi2,
-                                       propPar,
-                                       m_FailFlag,
-                                       N_proc,
-                                       m_prop_config->finding_intra_layer_pflags,
-                                       m_prop_config->finding_requires_propagation_to_hit_pos);
-      }
-
-      // Now update the track parameters with this hit (note that some
-      // calculations are already done when computing chi2, to be optimized).
-      // 1. This is not needed for candidates the hit is not added to, but it's
-      // vectorized so doing it serially below should take the same time.
-      // 2. Still it's a waste of time in case the hit is not added to any of the
-      // candidates, so check beforehand that at least one cand needs update.
-      bool oneCandPassCut = false;
-      for (int itrack = 0; itrack < NN; ++itrack) {
-        if (itrack >= N_proc) {
-          continue;
-        }
-        float max_c2 = getHitSelDynamicChi2Cut(itrack, iP);
-
-        if (hit_cnt < m_XHitSize[itrack]) {
-          const float chi2 = std::abs(outChi2[itrack]);  //fixme negative chi2 sometimes...
-          dprint("chi2=" << chi2);
-          if (chi2 < max_c2) {
-            bool isCompatible = true;
-            if (!layer_of_hits.is_pixel()) {
-              //check module compatibility via long strip side = L/sqrt(12)
-              isCompatible =
-                  isStripQCompatible(itrack, layer_of_hits.is_barrel(), m_Err[iP], propPar, m_msErr, m_msPar);
-
-              //rescale strip charge to track parameters and reapply the cut
-              if (isCompatible && layer_of_hits.layer_info().has_charge()) {
-                isCompatible = passStripChargePCMfromTrack(
-                    itrack, layer_of_hits.is_barrel(), charge_pcm[itrack], Hit::minChargePerCM(), propPar, m_msErr);
-              }
-            }
-            // Select only SiStrip hits with cluster size < maxClusterSize
-            if (!layer_of_hits.is_pixel()) {
-              if (layer_of_hits.refHit(m_XHitArr.At(itrack, hit_cnt, 0)).spanRows() >=
-                  m_iteration_params->maxClusterSize) {
-                isTooLargeCluster[itrack] = true;
-                isCompatible = false;
-              }
-            }
-
-            if (isCompatible) {
-              oneCandPassCut = true;
-              break;
-            }
-          }
-        }
-      }
-
-      if (oneCandPassCut) {
-        MPlexQI tmpChg = m_Chg;
-        clearFailFlag();
-        (*fnd_foos.m_update_param_foo)(m_Err[iP],
-                                       m_Par[iP],
-                                       tmpChg,
-                                       m_msErr,
-                                       m_msPar,
-                                       m_Err[iC],
-                                       m_Par[iC],
-                                       m_FailFlag,
-                                       N_proc,
-                                       m_prop_config->finding_intra_layer_pflags,
-                                       m_prop_config->finding_requires_propagation_to_hit_pos);
-
-        dprint("update parameters" << std::endl
-                                   << "propagated track parameters x=" << m_Par[iP].constAt(0, 0, 0)
-                                   << " y=" << m_Par[iP].constAt(0, 1, 0) << std::endl
-                                   << "               hit position x=" << m_msPar.constAt(0, 0, 0)
-                                   << " y=" << m_msPar.constAt(0, 1, 0) << std::endl
-                                   << "   updated track parameters x=" << m_Par[iC].constAt(0, 0, 0)
-                                   << " y=" << m_Par[iC].constAt(0, 1, 0));
-
-        //create candidate with hit in case chi2 < max_c2
-        //fixme: please vectorize me... (not sure it's possible in this case)
-        for (int itrack = 0; itrack < NN; ++itrack) {
-          if (itrack < N_proc && hit_cnt < m_XHitSize[itrack]) {
-            const float max_c2 = getHitSelDynamicChi2Cut(itrack, iP);
-            const float chi2 = std::abs(outChi2[itrack]);  //fixme negative chi2 sometimes...
-            dprint("chi2=" << chi2);
-            if (chi2 < max_c2) {
-              bool isCompatible = true;
-              if (!layer_of_hits.is_pixel()) {
-                // select only SiStrip hits with cluster size < maxClusterSize
-                if (layer_of_hits.refHit(m_XHitArr.At(itrack, hit_cnt, 0)).spanRows() >=
-                    m_iteration_params->maxClusterSize) {
-                  // isTooLargeCluster[itrack] = true; -- only in CloneEngine
-                  isCompatible = false;
-                }
-                // check module compatibility via long strip side = L/sqrt(12)
-                if (isCompatible)
-                  isCompatible =
-                      isStripQCompatible(itrack, layer_of_hits.is_barrel(), m_Err[iP], propPar, m_msErr, m_msPar);
-                // rescale strip charge to track parameters and reapply the cut
-                if (isCompatible && layer_of_hits.layer_info().has_charge()) {
-                  isCompatible = passStripChargePCMfromTrack(
-                      itrack, layer_of_hits.is_barrel(), charge_pcm[itrack], Hit::minChargePerCM(), propPar, m_msErr);
-                }
-              }
-
-              if (isCompatible) {
-                bool hitExists = false;
-                int maxHits = m_NFoundHits(itrack, 0, 0);
-                if (layer_of_hits.is_pixel()) {
-                  for (int i = 0; i < maxHits; ++i) {
-                    if (i > 2)
-                      break;
-                    if (m_HoTArrs[itrack][i].layer == layer_of_hits.layer_id()) {
-                      hitExists = true;
-                      break;
-                    }
-                  }
-                }
-                if (hitExists)
-                  continue;
-
-                nHitsAdded[itrack]++;
-                dprint("chi2 cut passed, creating new candidate");
-                // Create a new candidate and fill the tmp_candidates output vector.
-                // QQQ only instantiate if it will pass, be better than N_best
-
-                const int hit_idx = m_XHitArr.At(itrack, hit_cnt, 0);
-
-                TrackCand newcand;
-                copy_out(newcand, itrack, iC);
-                newcand.setCharge(tmpChg(itrack, 0, 0));
-                newcand.addHitIdx(hit_idx, layer_of_hits.layer_id(), chi2);
-                newcand.setScore(getScoreCand(m_steering_params->m_track_scorer,
-                                              newcand,
-                                              true /*penalizeTailMissHits*/,
-                                              true /*inFindCandidates*/));
-                newcand.setOriginIndex(m_CandIdx(itrack, 0, 0));
-
-                // To apply a fixed cut instead of dynamic cut for overlap: m_iteration_params->chi2CutOverlap
-                if (chi2 < max_c2) {
-                  CombCandidate &ccand = *newcand.combCandidate();
-                  ccand[m_CandIdx(itrack, 0, 0)].considerHitForOverlap(
-                      hit_idx, layer_of_hits.refHit(hit_idx).detIDinLayer(), chi2);
-                }
-
-                dprint("updated track parameters x=" << newcand.parameters()[0] << " y=" << newcand.parameters()[1]
-                                                     << " z=" << newcand.parameters()[2]
-                                                     << " pt=" << 1. / newcand.parameters()[3]);
-
-                tmp_candidates[m_SeedIdx(itrack, 0, 0) - offset].emplace_back(newcand);
-              }
-            }
-          }
-        }
-      }  //end if (oneCandPassCut)
-
-    }  //end loop over hits
-
-    //now add invalid hit
-    //fixme: please vectorize me...
-    for (int itrack = 0; itrack < NN; ++itrack) {
-      // Cands that miss the layer are stashed away in MkBuilder(), before propagation,
-      // and then merged back afterwards.
-      if (itrack >= N_proc || m_XWsrResult[itrack].m_wsr == WSR_Outside) {
-        continue;
-      }
-
-      int fake_hit_idx = ((num_all_minus_one_hits(itrack) < m_iteration_params->maxHolesPerCand) &&
-                          (m_NTailMinusOneHits(itrack, 0, 0) < m_iteration_params->maxConsecHoles))
-                             ? Hit::kHitMissIdx
-                             : Hit::kHitStopIdx;
-
-      if (m_XWsrResult[itrack].m_wsr == WSR_Edge) {
-        // YYYYYY m_iteration_params->store_missed_layers
-        fake_hit_idx = Hit::kHitEdgeIdx;
-      }
-      //now add fake hit for tracks that passsed through inactive modules
-      else if (m_XWsrResult[itrack].m_in_gap == true && nHitsAdded[itrack] == 0) {
-        fake_hit_idx = Hit::kHitInGapIdx;
-      }
-      //now add fake hit for cases where hit cluster size is larger than maxClusterSize
-      else if (isTooLargeCluster[itrack] == true && nHitsAdded[itrack] == 0) {
-        fake_hit_idx = Hit::kHitMaxClusterIdx;
-      }
-
-      dprint("ADD FAKE HIT FOR TRACK #" << itrack << " withinBounds=" << (fake_hit_idx != Hit::kHitEdgeIdx)
-                                        << " r=" << hipo(m_Par[iP](itrack, 0, 0), m_Par[iP](itrack, 1, 0)));
-
-      // QQQ as above, only create and add if score better
-      TrackCand newcand;
-      copy_out(newcand, itrack, iP);
-      newcand.addHitIdx(fake_hit_idx, layer_of_hits.layer_id(), 0.);
-      newcand.setScore(getScoreCand(
-          m_steering_params->m_track_scorer, newcand, true /*penalizeTailMissHits*/, true /*inFindCandidates*/));
-      // Only relevant when we actually add a hit
-      // newcand.setOriginIndex(m_CandIdx(itrack, 0, 0));
-      tmp_candidates[m_SeedIdx(itrack, 0, 0) - offset].emplace_back(newcand);
-    }
   }
 
   //==============================================================================
@@ -1953,14 +1465,32 @@ namespace mkfit {
     // }
   }
 
-  void MkFinder::chi2OfLoadedHit(int N_proc, const FindingFoos &fnd_foos) {
+  void MkFinder::chi2OfLoadedHit(int N_proc, const LayerOfHits &layer_of_hits, const FindingFoos &fnd_foos) {
     // We expect input in iC slots from above function.
     // See comment in MkBuilder::find_tracks_in_layer() about intra / inter flags used here
     // for propagation to the hit.
     clearFailFlag();
-    // The R/Z chi2 needs CCS errors.
-    if (m_cand_err_curv)
-      convertErrCurvToCCS(m_ErrCurv[iC], m_Par[iC], m_Chg, m_Err[iC]);
+    if /*constexpr*/ (Config::usePropToPlane) {
+      // On the module plane of the overlap hit, as the chi2 step of findCandidatesCloneEngine() judges every hit.
+      MPlexHV norm{0.0f}, dir{0.0f}, pnt{0.0f};
+      packModuleNormDirPnt(layer_of_hits, 0, norm, dir, pnt, N_proc);
+      kalmanPropagateAndComputeChi2Plane(m_ErrCurv[iC],
+                                         m_Par[iC],
+                                         m_Chg,
+                                         m_msErr,
+                                         m_msPar,
+                                         norm,
+                                         dir,
+                                         pnt,
+                                         m_Chi2,
+                                         m_Par[iP],
+                                         m_FailFlag,
+                                         N_proc,
+                                         m_prop_config->finding_intra_layer_pflags,
+                                         m_prop_config->finding_requires_propagation_to_hit_pos);
+      return;
+    }
+    // Without prop-to-plane the layer loop works in CCS: m_Err[iC] holds the errors the R/Z chi2 needs.
     (*fnd_foos.m_compute_chi2_foo)(m_Err[iC],
                                    m_Par[iC],
                                    m_Chg,
@@ -1983,15 +1513,18 @@ namespace mkfit {
   void MkFinder::copyOutParErr(std::vector<CombCandidate> &seed_cand_vec, int N_proc, bool outputProp) const {
     const int iO = outputProp ? iP : iC;
 
+    // The candidates hold curvilinear errors; without m_cand_err_curv the loop worked in CCS.
+    MPlex5S err_ccs_to_curv;
+    if (!m_cand_err_curv)
+      convertErrCCSToCurv(m_Err[iO], m_Par[iO], m_Chg, err_ccs_to_curv);
+    const MPlex5S &err_out = m_cand_err_curv ? m_ErrCurv[iO] : err_ccs_to_curv;
+
     for (int i = 0; i < NN; ++i) {
       if (i < N_proc) {
         TrackCand &cand = seed_cand_vec[m_SeedIdx(i, 0, 0)][m_CandIdx(i, 0, 0)];
 
         // Set the track state to the updated parameters
-        if (m_cand_err_curv)
-          m_ErrCurv[iO].copyOut(i, cand.errors_nc().Array());
-        else
-          m_Err[iO].copyOut(i, cand.errors_nc().Array());
+        err_out.copyOut(i, cand.errors_nc().Array());
         m_Par[iO].copyOut(i, cand.parameters_nc().Array());
         cand.setCharge(m_Chg(i, 0, 0));
 
@@ -2009,41 +1542,13 @@ namespace mkfit {
         m_ErrCurv[iC], m_Par[iC], m_Chg, msRZ, layer_info.is_barrel(), m_Err[iP], m_Par[iP], m_FailFlag, N_proc, pf);
   }
 
-  void MkFinder::trackErrsToCCS(int slot) {
-    copyErrCurvFromLS(m_Err[slot], m_ErrCurv[slot]);
-    convertErrCurvToCCS(m_ErrCurv[slot], m_Par[slot], m_Chg, m_Err[slot]);
-  }
+  void MkFinder::trackErrsToCCS(int slot) { convertErrCurvToCCS(m_ErrCurv[slot], m_Par[slot], m_Chg, m_Err[slot]); }
 
   void MkFinder::trackErrsFromCCS(int slot) { convertErrCCSToCurv(m_Err[slot], m_Par[slot], m_Chg, m_ErrCurv[slot]); }
 
   //==============================================================================
   // Backward Fit hack
   //==============================================================================
-
-  void MkFinder::bkFitInputTracks(TrackVec &cands, int beg, int end, bool scale_errors) {
-    // Uses HitOnTrack vector from Track directly + a local cursor array to current hit.
-
-    MatriplexTrackPacker mtp(&cands[beg]);
-
-    int itrack = 0;
-
-    for (int i = beg; i < end; ++i, ++itrack) {
-      const Track &trk = cands[i];
-
-      m_Chg(itrack, 0, 0) = trk.charge();
-      m_CurHit[itrack] = trk.nTotalHits() - 1;
-      m_HoTArr[itrack] = trk.getHitsOnTrackArray();
-
-      mtp.addInput(trk);
-    }
-
-    m_Chi2.setVal(0);
-
-    mtp.pack(m_Err[iC], m_Par[iC]);
-
-    if (scale_errors)
-      m_Err[iC].scale(100.0f);
-  }
 
   void MkFinder::bkFitInputTracks(EventOfCombCandidates &eocss, int beg, int end, bool scale_errors) {
     // Could as well use HotArrays from tracks directly + a local cursor array to last hit.
@@ -2071,202 +1576,61 @@ namespace mkfit {
 
     m_Chi2.setVal(0);
 
-    mtp.pack(m_Err[iC], m_Par[iC]);
+    mtp.pack(m_ErrCurv[iC], m_Par[iC]);
 
     if (scale_errors)
-      m_Err[iC].scale(100.0f);
+      m_ErrCurv[iC].scale(100.0f);
   }
 
   //------------------------------------------------------------------------------
 
-  void MkFinder::bkFitOutputTracks(TrackVec &cands, int beg, int end, bool outputProp) {
-    // Only copy out track params / errors / chi2, all the rest is ok.
-
-    const int iO = outputProp ? iP : iC;
-
-    int itrack = 0;
-    for (int i = beg; i < end; ++i, ++itrack) {
-      Track &trk = cands[i];
-
-      m_Err[iO].copyOut(itrack, trk.errors_nc().Array());
-      m_Par[iO].copyOut(itrack, trk.parameters_nc().Array());
-      trk.setCharge(m_Chg.At(itrack, 0, 0));
-
-      trk.setChi2(m_Chi2(itrack, 0, 0));
-      if (isFinite(trk.chi2())) {
-        trk.setScore(getScoreCand(m_steering_params->m_post_bkfit_track_scorer, trk));
-      }
-    }
-  }
-
-  void MkFinder::bkFitOutputTracks(EventOfCombCandidates &eocss, int beg, int end, bool outputProp) {
+  void MkFinder::bkFitOutputTracks(EventOfCombCandidates &eocss, int beg, int end, bool outputProp, bool setChi2Score) {
     // Only copy out track params / errors / chi2, all the rest is ok.
 
     // XXXX - where will rejected hits get removed?
 
     const int iO = outputProp ? iP : iC;
 
-    // m_Err[iO] is CCS (see trackErrsToCCS())
-    if (Config::useCurvTrackErrors)
-      trackErrsFromCCS(iO);
-
+    // The errors are copied from m_ErrCurv[iO]: a caller that worked in CCS converts first (trackErrsFromCCS()).
     int itrack = 0;
     for (int i = beg; i < end; ++i, ++itrack) {
       TrackCand &trk = eocss[i][0];
 
-      if (Config::useCurvTrackErrors)
-        copyOutErrCurv(m_ErrCurv[iO], itrack, trk.errors_nc().Array());
-      else
-        m_Err[iO].copyOut(itrack, trk.errors_nc().Array());
+      m_ErrCurv[iO].copyOut(itrack, trk.errors_nc().Array());
       m_Par[iO].copyOut(itrack, trk.parameters_nc().Array());
       trk.setCharge(m_Chg.At(itrack, 0, 0));
 
-      trk.setChi2(m_Chi2(itrack, 0, 0));
-      if (isFinite(trk.chi2())) {
-        trk.setScore(getScoreCand(m_steering_params->m_post_bkfit_track_scorer, trk));
+      if (setChi2Score) {
+        trk.setChi2(m_Chi2(itrack, 0, 0));
+        if (isFinite(trk.chi2())) {
+          trk.setScore(getScoreCand(m_steering_params->m_post_bkfit_track_scorer, trk));
+        }
       }
     }
   }
 
   //------------------------------------------------------------------------------
 
-#if defined(DEBUG_BACKWARD_FIT) || defined(DEBUG_BACKWARD_FIT_BH)
+#if defined(DEBUG_BACKWARD_FIT)
   namespace {
     float e2s(float x) { return 1e4 * std::sqrt(x); }
   }  // namespace
 #endif
 
-  void MkFinder::bkFitFitTracksBH(const EventOfHits &eventofhits,
-                                  const SteeringParams &st_par,
-                                  const int N_proc,
-                                  bool chiDebug) {
-    // Prototyping final backward fit.
-    // This works with track-finding indices, before remapping.
-    //
-    // Layers should be collected during track finding and list all layers that have actual hits.
-    // Then we could avoid checking which layers actually do have hits.
-
-    MPlexQF tmp_chi2;
-    const float tmp_err[6] = {666, 0, 666, 0, 0, 666};
-    float tmp_pos[3];
-
-    for (auto lp_iter = st_par.m_layer_plan.rbegin(); lp_iter != st_par.m_layer_plan.rend(); ++lp_iter) {
-      const int layer = lp_iter->m_layer;
-
-      const LayerOfHits &L = eventofhits[layer];
-      const LayerInfo &LI = L.layer_info();
-
-      int count = 0;
-      for (int i = 0; i < N_proc; ++i) {
-        while (m_CurHit[i] >= 0 && m_HoTArr[i][m_CurHit[i]].index < 0)
-          --m_CurHit[i];
-
-        if (m_CurHit[i] >= 0 && m_HoTArr[i][m_CurHit[i]].layer == layer) {
-          // Skip the overlap hits -- if they exist.
-          // 1. Overlap hit gets placed *after* the original hit in TrackCand::exportTrack()
-          // which is *before* in the reverse iteration that we are doing here.
-          // 2. Seed-hit merging can result in more than two hits per layer.
-          while (m_CurHit[i] > 0 && m_HoTArr[i][m_CurHit[i] - 1].layer == layer)
-            --m_CurHit[i];
-
-          const Hit &hit = L.refHit(m_HoTArr[i][m_CurHit[i]].index);
-          m_msErr.copyIn(i, hit.errArray());
-          m_msPar.copyIn(i, hit.posArray());
-          ++count;
-          --m_CurHit[i];
-        } else {
-          tmp_pos[0] = m_Par[iC](i, 0, 0);
-          tmp_pos[1] = m_Par[iC](i, 1, 0);
-          tmp_pos[2] = m_Par[iC](i, 2, 0);
-          m_msErr.copyIn(i, tmp_err);
-          m_msPar.copyIn(i, tmp_pos);
-        }
-      }
-
-      if (count == 0)
-        continue;
-
-      // ZZZ Could add missing hits here, only if there are any actual matches.
-
-      if (LI.is_barrel()) {
-        propagateTracksToHitR(m_msPar, N_proc, m_prop_config->backward_fit_pflags);
-
-        kalmanOperation(KFO_Calculate_Chi2 | KFO_Update_Params | KFO_Local_Cov,
-                        m_Err[iP],
-                        m_Par[iP],
-                        m_msErr,
-                        m_msPar,
-                        m_Err[iC],
-                        m_Par[iC],
-                        tmp_chi2,
-                        N_proc);
-      } else {
-        propagateTracksToHitZ(m_msPar, N_proc, m_prop_config->backward_fit_pflags);
-
-        kalmanOperationEndcap(KFO_Calculate_Chi2 | KFO_Update_Params,
-                              m_Err[iP],
-                              m_Par[iP],
-                              m_msErr,
-                              m_msPar,
-                              m_Err[iC],
-                              m_Par[iC],
-                              tmp_chi2,
-                              N_proc);
-      }
-
-      //fixup invpt sign and charge
-      kalmanCheckChargeFlip(m_Par[iC], m_Chg, N_proc);
-
-#ifdef DEBUG_BACKWARD_FIT_BH
-      // Dump per hit chi2
-      for (int i = 0; i < N_proc; ++i) {
-        float r_h = hipo(m_msPar.At(i, 0, 0), m_msPar.At(i, 1, 0));
-        float r_t = hipo(m_Par[iC].At(i, 0, 0), m_Par[iC].At(i, 1, 0));
-
-        // if ((std::isnan(tmp_chi2[i]) || std::isnan(r_t)))
-        // if ( ! std::isnan(tmp_chi2[i]) && tmp_chi2[i] > 0) // && tmp_chi2[i] > 30)
-        if (chiDebug) {
-          int ti = iP;
-          printf(
-              "CHIHIT %3d %10g %10g %10g %10g %10g %11.5g %11.5g %11.5g %10g %10g %10g %10g %11.5g %11.5g %11.5g %10g "
-              "%10g %10g %10g %10g %11.5g %11.5g\n",
-              layer,
-              tmp_chi2[i],
-              m_msPar.At(i, 0, 0),
-              m_msPar.At(i, 1, 0),
-              m_msPar.At(i, 2, 0),
-              r_h,  // x_h y_h z_h r_h -- hit pos
-              e2s(m_msErr.At(i, 0, 0)),
-              e2s(m_msErr.At(i, 1, 1)),
-              e2s(m_msErr.At(i, 2, 2)),  // ex_h ey_h ez_h -- hit errors
-              m_Par[ti].At(i, 0, 0),
-              m_Par[ti].At(i, 1, 0),
-              m_Par[ti].At(i, 2, 0),
-              r_t,  // x_t y_t z_t r_t -- track pos
-              e2s(m_Err[ti].At(i, 0, 0)),
-              e2s(m_Err[ti].At(i, 1, 1)),
-              e2s(m_Err[ti].At(i, 2, 2)),  // ex_t ey_t ez_t -- track errors
-              1.0f / m_Par[ti].At(i, 3, 0),
-              m_Par[ti].At(i, 4, 0),
-              m_Par[ti].At(i, 5, 0),                                     // pt, phi, theta
-              std::atan2(m_msPar.At(i, 1, 0), m_msPar.At(i, 0, 0)),      // phi_h
-              std::atan2(m_Par[ti].At(i, 1, 0), m_Par[ti].At(i, 0, 0)),  // phi_t
-              1e4f * hipo(m_msPar.At(i, 0, 0) - m_Par[ti].At(i, 0, 0),
-                          m_msPar.At(i, 1, 0) - m_Par[ti].At(i, 1, 0)),  // d_xy
-              1e4f * (m_msPar.At(i, 2, 0) - m_Par[ti].At(i, 2, 0))       // d_z
-              // e2s((m_msErr.At(i,0,0) + m_msErr.At(i,1,1)) / (r_h * r_h)),     // ephi_h
-              // e2s((m_Err[ti].At(i,0,0) + m_Err[ti].At(i,1,1)) / (r_t * r_t))  // ephi_t
-          );
-        }
-      }
-#endif
-
-      // update chi2
-      m_Chi2.add(tmp_chi2);
-    }
-  }
-
   //------------------------------------------------------------------------------
+
+#if defined(DEBUG_BACKWARD_FIT)
+  void MkFinder::bkfit_dbg_pos_err_um(int i, const MPlexHV &plNrm, int chg, float err_um[3]) const {
+    TrackState ts;
+    m_Par[iP].copyOut(i, ts.parameters.Array());
+    m_ErrCurv[iP].copyOut(i, ts.errors.Array());
+    ts.charge = chg;
+    const TrackErrCCS e = ts.errCCS(SVector3(plNrm.constAt(i, 0, 0), plNrm.constAt(i, 1, 0), plNrm.constAt(i, 2, 0)));
+    err_um[0] = 1e4f * e.exx();
+    err_um[1] = 1e4f * e.eyy();
+    err_um[2] = 1e4f * e.ezz();
+  }
+#endif
 
   void MkFinder::print_par_err(int corp, int mslot) const {
 #ifdef DEBUG
@@ -2337,7 +1701,6 @@ namespace mkfit {
           // 1. Overlap hit gets placed *after* the original hit in TrackCand::exportTrack()
           // which is *before* in the reverse iteration that we are doing here.
           // 2. Seed-hit merging can result in more than two hits per layer.
-          // while (m_CurHit[i] > 0 && m_HoTArr[ i ][ m_CurHit[i] - 1 ].layer == layer) --m_CurHit[i];
           while (m_HoTNodeArr[i][m_CurNode[i]].m_prev_idx >= 0 &&
                  m_HoTNodeArr[i][m_HoTNodeArr[i][m_CurNode[i]].m_prev_idx].m_hot.layer == layer)
             m_CurNode[i] = m_HoTNodeArr[i][m_CurNode[i]].m_prev_idx;
@@ -2540,22 +1903,17 @@ namespace mkfit {
     print_par_err(iC, DSLOT);
 #endif
 
-    // The fit runs with the error in curvilinear coordinates, which the candidates hold with
-    // Config::useCurvTrackErrors (else CCS errors).
-    if (Config::useCurvTrackErrors)
-      copyErrCurvFromLS(m_Err[iC], m_ErrCurv[iC]);
-    else
-      convertErrCCSToCurv(m_Err[iC], m_Par[iC], m_Chg, m_ErrCurv[iC]);
+    // The fit runs with the error in curvilinear coordinates, which bkFitInputTracks() packed into m_ErrCurv[iC].
 
     int done_count = 0;
     while (done_count != N_proc) {
 #if defined(DEBUG_BACKWARD_FIT)
       const Hit *last_hit_ptr[NN];
+      int last_layer[NN];
 #endif
 
       int fitNode[NN];  // HoT node fitted in this step, -1 if none
       std::fill_n(fitNode, NN, -1);
-      bool err_ccs_current = false;
       int here_count = 0;
       for (int i = 0; i < N_proc; ++i) {
         if (done_flag[i])
@@ -2572,15 +1930,7 @@ namespace mkfit {
           ++done_count;
 
           TrackCand &trk = *m_TrkCand[i];
-          if (Config::useCurvTrackErrors) {
-            copyOutErrCurv(m_ErrCurv[iC], i, trk.errors_nc().Array());
-          } else {
-            if (!err_ccs_current) {
-              convertErrCurvToCCS(m_ErrCurv[iC], m_Par[iC], m_Chg, m_Err[iC]);
-              err_ccs_current = true;
-            }
-            m_Err[iC].copyOut(i, trk.errors_nc().Array());
-          }
+          m_ErrCurv[iC].copyOut(i, trk.errors_nc().Array());
           m_Par[iC].copyOut(i, trk.parameters_nc().Array());
           trk.setCharge(m_Chg[i]);
           trk.setChi2(m_Chi2[i]);
@@ -2597,7 +1947,6 @@ namespace mkfit {
           // 1. Overlap hit gets placed *after* the original hit in TrackCand::exportTrack()
           // which is *before* in the reverse iteration that we are doing here.
           // 2. Seed-hit merging can result in more than two hits per layer.
-          // while (m_CurHit[i] > 0 && m_HoTArr[ i ][ m_CurHit[i] - 1 ].layer == layer) --m_CurHit[i];
 
           const int layer = m_HoTNodeArr[i][m_CurNode[i]].m_hot.layer;
           while (m_HoTNodeArr[i][m_CurNode[i]].m_prev_idx >= 0 &&
@@ -2621,6 +1970,7 @@ namespace mkfit {
 
 #ifdef DEBUG_BACKWARD_FIT
           last_hit_ptr[i] = &hit;
+          last_layer[i] = layer;
 #endif
 #if defined(DEBUG_PROP_UPDATE)
           DSLOT_layer = layer;
@@ -2705,11 +2055,15 @@ namespace mkfit {
       bool debug = true;
       const char beg_cur_sep = '/'; // set to ' ' root parsable printouts
       for (int i = 0; i < N_proc; ++i) {
-        if (chiDebug && last_hit_ptr[i]) {
+        if (chiDebug && fitNode[i] >= 0) {
           TrackCand &bb = *m_TrkCand[i];
           int ti = iP;
           float chi = tmp_chi2.At(i, 0, 0);
           float chi_prnt = std::isfinite(chi) ? chi : -9;
+          const int layer = last_layer[i];
+          const LayerOfHits &L = eventofhits[layer];
+          float err_um[3];
+          bkfit_dbg_pos_err_um(i, plNrm, chgPrev[i], err_um);
 
 #if defined(MKFIT_STANDALONE)
           const MCHitInfo &mchi = m_event->simHitsInfo_[last_hit_ptr[i]->mcHitID()];
@@ -2735,11 +2089,7 @@ namespace mkfit {
 #if defined(MKFIT_STANDALONE)
               mchi.mcTrackID(),
 #endif
-              // The following three can get negative / prouce nans in e2s.
-              // std::abs the args for FPE hunt.
-              e2s(std::abs(m_Err[ti].At(i, 0, 0))),
-              e2s(std::abs(m_Err[ti].At(i, 1, 1))),
-              e2s(std::abs(m_Err[ti].At(i, 2, 2))),  // sx_t sy_t sz_t -- track errors
+              err_um[0], err_um[1], err_um[2],  // sx_t sy_t sz_t -- track errors on the module plane
               1e4f * hipo(m_msPar.At(i, 0, 0) - m_Par[ti].At(i, 0, 0),
                                 m_msPar.At(i, 1, 0) - m_Par[ti].At(i, 1, 0)),  // d_xy
               1e4f * (m_msPar.At(i, 2, 0) - m_Par[ti].At(i, 2, 0))             // d_z
@@ -2779,6 +2129,31 @@ namespace mkfit {
 
   void MkFinder::bkFitPropTracksToPCA(const int N_proc) {
     propagateTracksToPCAZ(N_proc, m_prop_config->pca_prop_pflags);
+  }
+
+  void MkFinder::bkFitPropTracksToPCACurv(const int N_proc) {
+    MPlexQF msZ;
+    pcaZ(msZ);
+    MPlexHV plPnt, plNrm;
+#pragma omp simd
+    for (int n = 0; n < NN; ++n) {
+      plPnt.At(n, 0, 0) = 0.f;
+      plPnt.At(n, 1, 0) = 0.f;
+      plPnt.At(n, 2, 0) = msZ.At(n, 0, 0);
+      plNrm.At(n, 0, 0) = 0.f;
+      plNrm.At(n, 1, 0) = 0.f;
+      plNrm.At(n, 2, 0) = 1.f;
+    }
+    propagateHelixToPlaneMPlex(m_ErrCurv[iC],
+                               m_Par[iC],
+                               m_Chg,
+                               plPnt,
+                               plNrm,
+                               m_ErrCurv[iP],
+                               m_Par[iP],
+                               m_FailFlag,
+                               N_proc,
+                               m_prop_config->pca_prop_pflags);
   }
 
 }  // end namespace mkfit

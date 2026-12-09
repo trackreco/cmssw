@@ -79,8 +79,8 @@ namespace mkfit {
           m_Err[iC], m_Par[iC], m_Chg, msZ, m_Err[iP], m_Par[iP], m_FailFlag, N_proc, pf, noMatEffPtr);
     }
 
-    void propagateTracksToPCAZ(const int N_proc, const PropagationFlags &pf) {
-      MPlexQF msZ;  // PCA z-coordinate
+    // z of the point of closest approach to the origin, from the iC parameters.
+    void pcaZ(MPlexQF &msZ) const {
 #pragma omp simd
       for (int n = 0; n < NN; ++n) {
         const float slope = std::tan(m_Par[iC].constAt(n, 5, 0));
@@ -89,6 +89,12 @@ namespace mkfit {
                                     hipo(m_Par[iC].constAt(n, 0, 0), m_Par[iC].constAt(n, 1, 0)))) /
                           (1 + slope * slope);  // PCA to origin
       }
+    }
+
+    // Propagation of the iC state to the PCA z, the errors in CCS (m_Err).
+    void propagateTracksToPCAZ(const int N_proc, const PropagationFlags &pf) {
+      MPlexQF msZ;  // PCA z-coordinate
+      pcaZ(msZ);
 
       propagateHelixToZMPlex(m_Err[iC], m_Par[iC], m_Chg, msZ, m_Err[iP], m_Par[iP], m_FailFlag, N_proc, pf);
     }

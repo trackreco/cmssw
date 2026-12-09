@@ -13,6 +13,7 @@
 #include "RecoTracker/MkFitCore/interface/Config.h"
 #include "RecoTracker/MkFitCore/interface/PropagationConfig.h"
 #include "RecoTracker/MkFitCore/src/Matrix.h"
+#include "RecoTracker/MkFitCore/src/MiniPropagators.h"
 #include "RecoTracker/MkFitCore/src/PlaneSteps.h"
 #include "RecoTracker/MkFitCore/src/PropagationMPlex.h"
 
@@ -98,11 +99,16 @@ namespace {
       MPlexQI fail2;
       fail2.setVal(0);
       if (barrel) {
-        MPlexLV par2 = par;  // as propagateHelixToLayerPosErrCurv() calls it: outPar starts as the input
-        MPlexQF pathD;
-        helixAtRFromIterativeCCSParOnly(par, chg, msRZ, par2, pathD, fail2, NN, pf);
-        for (int n = 0; n < NN; ++n)
-          s(n, 0, 0) = pathD(n, 0, 0) / t.sinT(n, 0, 0);
+        // as propagateHelixToLayerPosErrCurv() takes it: the mini-propagators' helix to the layer radius in the
+        // field at the start point, the transverse path k pT alpha from the turning angle
+        namespace mp = mkfit::mini_propagators;
+        const mp::InitialStatePlex isp(par, chg, f.b);
+        mp::StatePlex sp;
+        isp.propagate_to_r(mp::PA_Exact, msRZ, sp, true, NN);
+        for (int n = 0; n < NN; ++n) {
+          s(n, 0, 0) = sp.dalpha[n] / (isp.inv_k[n] * isp.inv_pt[n]) / t.sinT(n, 0, 0);
+          fail2(n, 0, 0) = sp.fail_flag[n] == 2 ? 1 : 0;
+        }
       } else {
         for (int n = 0; n < NN; ++n)
           s(n, 0, 0) = (msRZ(n, 0, 0) - par(n, 2, 0)) / t.cosT(n, 0, 0);

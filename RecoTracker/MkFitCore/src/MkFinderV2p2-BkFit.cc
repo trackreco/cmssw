@@ -45,7 +45,7 @@ namespace mkfit {
       BkFitTracer(const Event *ev,
                   TrackCand *const *tcands,
                   const MPlexLV &par,
-                  const MPlexLS &err,
+                  const MPlex5S &err,
                   const MPlexQI &chg,
                   int N_proc)
           : m_event(ev) {
@@ -92,12 +92,12 @@ namespace mkfit {
         m_live[i] = true;
       }
 
-      // After the update: par_p / err_p propagated, par_c / err_c updated.
+      // After the update: par_p / err_p propagated, par_c / err_c updated; curvilinear errors.
       void on_update(int N_proc,
                      const MPlexLV &par_p,
-                     const MPlexLS &err_p,
+                     const MPlex5S &err_p,
                      const MPlexLV &par_c,
-                     const MPlexLS &err_c,
+                     const MPlex5S &err_c,
                      const MPlexQI &chg,
                      const MPlexHV &ms_par,
                      const MPlexHV &pl_nrm,
@@ -180,7 +180,7 @@ namespace mkfit {
       fit_lay[i] = fit_idx[i] = -1;
 
 #ifdef MKFIT_TRACE
-    BkFitTracer tracer(m_event, m_TrkCand, m_Par[iC], m_Err[iC], m_Chg, N_proc);
+    BkFitTracer tracer(m_event, m_TrkCand, m_Par[iC], m_ErrCurv[iC], m_Chg, N_proc);
 #endif
 
     MPlexHV plNrm{0.0f};  // input detector plane [pl - plane]
@@ -188,13 +188,8 @@ namespace mkfit {
     MPlexHV plPnt{0.0f};  // ""
 
     // Computed at full width, see pad_free_lanes(); only the first N_proc lanes are read out.
-    pad_free_lanes(N_proc, m_Par[iC], m_Err[iC], m_Chg);
-
-    // With Config::useCurvTrackErrors the fit runs on the curvilinear errors the candidates hold (in the
-    // first 15 elements of m_Err[iC], see bkFitInputTracks()).
-    const bool curv = Config::useCurvTrackErrors;
-    if (curv)
-      copyErrCurvFromLS(m_Err[iC], m_ErrCurv[iC]);
+    // The fit runs on the curvilinear errors bkFitInputTracks() packed into m_ErrCurv[iC].
+    pad_free_lanes(N_proc, m_Par[iC], m_ErrCurv[iC], m_Chg);
 
 #if defined(DEBUG_PROP_UPDATE)
     const int DSLOT = 0;
@@ -289,11 +284,7 @@ namespace mkfit {
           ++done_count;
 
           TrackCand &trk = *m_TrkCand[i];
-          if (curv) {
-            copyOutErrCurv(m_ErrCurv[iC], i, trk.errors_nc().Array());
-          } else {
-            m_Err[iC].copyOut(i, trk.errors_nc().Array());
-          }
+          m_ErrCurv[iC].copyOut(i, trk.errors_nc().Array());
           m_Par[iC].copyOut(i, trk.parameters_nc().Array());
           trk.setCharge(m_Chg[i]);
           trk.setChi2(m_Chi2[i]);
@@ -358,21 +349,12 @@ namespace mkfit {
 
       m_FailFlag.setVal(0);
       const MPlexQI chg_prev = m_Chg;
-      if (curv) {
-        propagateHelixToPlaneMPlex(m_ErrCurv[iC], m_Par[iC], m_Chg, plPnt, plNrm,
-                                   m_ErrCurv[iP], m_Par[iP], m_FailFlag,
-                                   NN, m_prop_config->backward_fit_pflags, nullptr);
-        kalmanOperationPlaneLocal(KFO_Calculate_Chi2 | KFO_Update_Params | KFO_Local_Cov,
-                                  m_ErrCurv[iP], m_Par[iP], m_Chg, m_msErr, m_msPar, plNrm, plDir, plPnt,
-                                  m_ErrCurv[iC], m_Par[iC], tmp_chi2, NN);
-      } else {
-        propagateHelixToPlaneMPlex(m_Err[iC], m_Par[iC], m_Chg, plPnt, plNrm,
-                                   m_Err[iP], m_Par[iP], m_FailFlag,
-                                   NN, m_prop_config->backward_fit_pflags, nullptr);
-        kalmanOperationPlaneLocal(KFO_Calculate_Chi2 | KFO_Update_Params | KFO_Local_Cov,
-                                  m_Err[iP], m_Par[iP], m_Chg, m_msErr, m_msPar, plNrm, plDir, plPnt,
-                                  m_Err[iC], m_Par[iC], tmp_chi2, NN);
-      }
+      propagateHelixToPlaneMPlex(m_ErrCurv[iC], m_Par[iC], m_Chg, plPnt, plNrm,
+                                 m_ErrCurv[iP], m_Par[iP], m_FailFlag,
+                                 NN, m_prop_config->backward_fit_pflags, nullptr);
+      kalmanOperationPlaneLocal(KFO_Calculate_Chi2 | KFO_Update_Params | KFO_Local_Cov,
+                                m_ErrCurv[iP], m_Par[iP], m_Chg, m_msErr, m_msPar, plNrm, plDir, plPnt,
+                                m_ErrCurv[iC], m_Par[iC], tmp_chi2, NN);
       kalmanCheckChargeFlip(m_Par[iC], m_Chg, NN);
 
       // Outlier rejection: the hit becomes a missing hit and
@@ -382,10 +364,7 @@ namespace mkfit {
           if (fit_node[i] < 0 || !(tmp_chi2[i] > outlier_chi2) ||
               n_outliers[i] >= max_outliers || m_TrkCand[i]->pT() < outlier_min_pt)
             continue;
-          if (curv)
-            m_ErrCurv[iC].copySlot(i, m_ErrCurv[iP]);
-          else
-            m_Err[iC].copySlot(i, m_Err[iP]);
+          m_ErrCurv[iC].copySlot(i, m_ErrCurv[iP]);
           m_Par[iC].copySlot(i, m_Par[iP]);
           m_Chg[i] = chg_prev[i];
           tmp_chi2[i] = 0.0f;
@@ -398,7 +377,7 @@ namespace mkfit {
       }
 
 #ifdef MKFIT_TRACE
-      tracer.on_update(N_proc, m_Par[iP], m_Err[iP], m_Par[iC], m_Err[iC], m_Chg, m_msPar, plNrm, plDir,
+      tracer.on_update(N_proc, m_Par[iP], m_ErrCurv[iP], m_Par[iC], m_ErrCurv[iC], m_Chg, m_msPar, plNrm, plDir,
                        tmp_chi2, m_Chi2, m_FailFlag);
 #endif
 
@@ -418,13 +397,15 @@ namespace mkfit {
       bool debug = true;
       const char beg_cur_sep = '/'; // set to ' ' root parsable printouts
       for (int i = 0; i < N_proc; ++i) {
-        if (chiDebug && last_hit_ptr[i]) {
+        if (chiDebug && fit_node[i] >= 0) {
           TrackCand &bb = *m_TrkCand[i];
           int ti = iP;
           float chi = tmp_chi2.At(i, 0, 0);
           float chi_prnt = std::isfinite(chi) ? chi : -9;
           const int layer = last_layer[i];
           const LayerOfHits &L = eventofhits[layer];
+          float err_um[3];
+          bkfit_dbg_pos_err_um(i, plNrm, chg_prev[i], err_um);
 
 #if defined(MKFIT_STANDALONE)
           const MCHitInfo &mchi = m_event->simHitsInfo_[last_hit_ptr[i]->mcHitID()];
@@ -450,11 +431,7 @@ namespace mkfit {
 #if defined(MKFIT_STANDALONE)
               mchi.mcTrackID(),
 #endif
-              // The following three can get negative / prouce nans in e2s.
-              // std::abs the args for FPE hunt.
-              e2s(std::abs(m_Err[ti].At(i, 0, 0))),
-              e2s(std::abs(m_Err[ti].At(i, 1, 1))),
-              e2s(std::abs(m_Err[ti].At(i, 2, 2))),  // sx_t sy_t sz_t -- track errors
+              err_um[0], err_um[1], err_um[2],  // sx_t sy_t sz_t -- track errors on the module plane
               1e4f * hipo(m_msPar.At(i, 0, 0) - m_Par[ti].At(i, 0, 0),
                                 m_msPar.At(i, 1, 0) - m_Par[ti].At(i, 1, 0)),  // d_xy
               1e4f * (m_msPar.At(i, 2, 0) - m_Par[ti].At(i, 2, 0))             // d_z

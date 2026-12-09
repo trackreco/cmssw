@@ -674,7 +674,6 @@ std::unique_ptr<MkFitGeometry> MkFitGeometryESProducer::produce(const TrackerRec
     using namespace mkfit;
     Config::usePropToPlane = true;
     Config::usePtMultScat = true;
-    Config::useCurvTrackErrors = true;
 #endif
     layerNrConv_.reset(mkfit::TkLayout::phase2);
     trackerInfo->create_layers(16, 22, 22);
@@ -755,7 +754,7 @@ std::unique_ptr<MkFitGeometry> MkFitGeometryESProducer::produce(const TrackerRec
   {
     using namespace mkfit;
     PropagationConfig &pconf = trackerInfo->prop_config_nc();
-    pconf.backward_fit_to_pca = false;
+    pconf.propagate_to_pca = false;
     pconf.finding_requires_propagation_to_hit_pos = true;
     pconf.finding_inter_layer_pflags = PropagationFlags(PF_use_param_b_field | PF_apply_material);
     if (Config::usePropToPlane)

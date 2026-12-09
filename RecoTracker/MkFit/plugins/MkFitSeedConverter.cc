@@ -52,7 +52,7 @@ private:
 
   using SVector3 = ROOT::Math::SVector<float, 3>;
   using SMatrixSym33 = ROOT::Math::SMatrix<float, 3, 3, ROOT::Math::MatRepSym<float, 3>>;
-  using SMatrixSym66 = ROOT::Math::SMatrix<float, 6, 6, ROOT::Math::MatRepSym<float, 6>>;
+  using SMatrixSym55 = ROOT::Math::SMatrix<float, 5, 5, ROOT::Math::MatRepSym<float, 5>>;
 
   const edm::EDGetTokenT<edm::View<TrajectorySeed>> seedToken_;
   const edm::ESGetToken<TransientTrackingRecHitBuilder, TransientRecHitRecord> ttrhBuilderToken_;
@@ -121,7 +121,7 @@ mkfit::TrackVec MkFitSeedConverter::convertSeeds(const edm::View<TrajectorySeed>
     SVector3 mom(gmom.x(), gmom.y(), gmom.z());
 
     const auto& cov = tsos.curvilinearError().matrix();
-    SMatrixSym66 err;  //fill a sub-matrix, mkfit::TrackState will convert internally
+    SMatrixSym55 err;  // mkFit keeps the curvilinear errors
     for (int i = 0; i < 5; ++i) {
       for (int j = i; j < 5; ++j) {
         err.At(i, j) = cov[i][j];
@@ -129,8 +129,8 @@ mkfit::TrackVec MkFitSeedConverter::convertSeeds(const edm::View<TrajectorySeed>
     }
 
     mkfit::TrackState state(tsos.charge(), pos, mom, err);
-    // With curvilinear track errors only the parameters go to CCS.
-    state.convertFromGlbCurvilinearToCCS(!mkfit::Config::useCurvTrackErrors);
+    // Only the parameters go to CCS.
+    state.convertFromGlbCurvilinearToCCS();
     ret.emplace_back(state, 0, seed_index, 0, nullptr);
     LogTrace("MkFitSeedConverter") << "Inserted seed with index " << seed_index;
 

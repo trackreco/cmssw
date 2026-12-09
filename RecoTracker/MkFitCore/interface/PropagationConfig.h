@@ -66,7 +66,7 @@ namespace mkfit {
 
   class PropagationConfig {
   public:
-    bool backward_fit_to_pca = false;
+    bool propagate_to_pca = false;
     bool finding_requires_propagation_to_hit_pos = false;
     PropagationFlags finding_inter_layer_pflags;
     PropagationFlags finding_intra_layer_pflags;

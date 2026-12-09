@@ -26,14 +26,14 @@ namespace mkfit {
 
     TrackBase(const TrackState& state, float chi2, int label) : state_(state), chi2_(chi2), label_(label) {}
 
-    TrackBase(int charge, const SVector3& position, const SVector3& momentum, const SMatrixSym66& errors, float chi2)
+    TrackBase(int charge, const SVector3& position, const SVector3& momentum, const SMatrixSym55& errors, float chi2)
         : state_(charge, position, momentum, errors), chi2_(chi2) {}
 
     const TrackState& state() const { return state_; }
     void setState(const TrackState& newState) { state_ = newState; }
 
     const SVector6& parameters() const { return state_.parameters; }
-    const SMatrixSym66& errors() const { return state_.errors; }
+    const SMatrixSym55& errors() const { return state_.errors; }
 
     // Access for packing into Matriplexes
     const float* parArray() const { return state_.parArray(); }
@@ -41,7 +41,7 @@ namespace mkfit {
 
     // Non-const versions needed for CopyOut of Matriplex.
     SVector6& parameters_nc() { return state_.parameters; }
-    SMatrixSym66& errors_nc() { return state_.errors; }
+    SMatrixSym55& errors_nc() { return state_.errors; }
     TrackState& state_nc() { return state_; }
 
     SVector3 position() const { return SVector3(state_.parameters[0], state_.parameters[1], state_.parameters[2]); }
@@ -64,11 +64,6 @@ namespace mkfit {
     float momPhi() const { return state_.momPhi(); }
     float momEta() const { return state_.momEta(); }
     float theta() const { return state_.theta(); }
-
-    // track state momentum errors
-    float epT() const { return state_.epT(); }
-    float emomPhi() const { return state_.emomPhi(); }
-    float emomEta() const { return state_.emomEta(); }
 
     // ------------------------------------------------------------------------
 
@@ -283,7 +278,7 @@ namespace mkfit {
       }
     }
 
-    Track(int charge, const SVector3& position, const SVector3& momentum, const SMatrixSym66& errors, float chi2)
+    Track(int charge, const SVector3& position, const SVector3& momentum, const SMatrixSym55& errors, float chi2)
         : TrackBase(charge, position, momentum, errors, chi2) {}
 
     // This function is very inefficient, use only for debug and validation!
@@ -564,28 +559,6 @@ namespace mkfit {
     in.penalize_tail_holes = true;
     in.in_find_candidates = true;
     return score_func(in);
-  }
-
-  template <typename Vector>
-  inline void squashPhiGeneral(Vector& v) {
-    const int i = v.kSize - 2;  // phi index
-    v[i] = squashPhiGeneral(v[i]);
-  }
-
-  //https://github.com/cms-sw/cmssw/blob/09c3fce6626f70fd04223e7dacebf0b485f73f54/SimTracker/TrackAssociatorProducers/plugins/getChi2.cc#L23
-  template <typename Vector, typename Matrix>
-  float computeHelixChi2(const Vector& simV, const Vector& recoV, const Matrix& recoM, const bool diagOnly = false) {
-    Vector diffV = recoV - simV;
-    if (diffV.kSize > 2)
-      squashPhiGeneral(diffV);
-
-    Matrix recoM_tmp = recoM;
-    if (diagOnly)
-      diagonalOnly(recoM_tmp);
-    int invFail(0);
-    const Matrix recoMI = recoM_tmp.InverseFast(invFail);
-
-    return ROOT::Math::Dot(diffV * recoMI, diffV) / (diffV.kSize - 1);
   }
 
   void print(const TrackState& s);
