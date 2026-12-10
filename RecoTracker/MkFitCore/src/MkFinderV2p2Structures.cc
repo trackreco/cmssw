@@ -5,6 +5,8 @@
 #include "PlaneSteps.h"
 #include "MatriplexPackers.h"
 
+#include <type_traits>
+
 #ifdef MKFIT_TRACE
 #include "RecoTracker/MkFitCore/standalone/DataFormats/RntStructs.h"
 #include "RecoTracker/MkFitCore/standalone/Event.h"
@@ -41,7 +43,8 @@ namespace mkfit {
     } else {
       path_from_perp(in, t, sPerp, s);
     }
-    MPlexLL J{0.0f};
+    // The curvilinear transport Jacobian, of which jacobian() sets every element.
+    MPlex55 J;
     jacobian(in, t, propPar, f, s, J);
     transport_cov(J, tsErr, propErr);
     if (pf.apply_material) {

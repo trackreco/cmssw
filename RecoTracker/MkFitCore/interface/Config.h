@@ -56,6 +56,9 @@ namespace mkfit {
     // constexpr bool usePtMultScat = true;
     extern bool usePropToPlane;
     extern bool usePtMultScat;
+    // Track errors (seeds, candidates, output tracks) are in curvilinear coordinates (q/p, lambda, phi, x_perp,
+    // y_perp) (see TrackState). The steps that work in CCS without usePropToPlane (the clone engine's layer loop,
+    // the backward fit and the propagation to the PCA) convert at their boundaries.
 
     // MkFinderV2p2 parameters live in two places:
     // - interface/V2p2Params.h: per iteration (IterationConfig::m_v2p2), set from python in CMSSW;

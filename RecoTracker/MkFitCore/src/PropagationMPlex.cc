@@ -859,7 +859,7 @@ namespace mkfit {
     }
 #endif
 
-    // MultHelixProp can be optimized for CCS coordinates, see GenMPlexOps.pl
+    // MultHelixProp can be optimized for CCS coordinates, see GenMPlexOps.pl in mkFit-external
     MPlexLL temp;
     MultHelixProp(errorProp, outErr, temp);
     MultHelixPropTransp(errorProp, temp, outErr);

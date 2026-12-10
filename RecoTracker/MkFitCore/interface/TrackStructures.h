@@ -204,8 +204,6 @@ namespace mkfit {
     void setNInsideMinusOneHits(int n) { nInsideMinusOneHits_ = n; }
     void setNTailMinusOneHits(int n) { nTailMinusOneHits_ = n; }
 
-    int originIndex() const { return m_origin_index; }
-    void setOriginIndex(int oi) { m_origin_index = oi; }
 
     void resetOverlaps() { m_overlap_hits.reset(); }
     void considerHitForOverlap(int hit_idx, int module_id, float chi2) {
@@ -271,7 +269,6 @@ namespace mkfit {
     // Uses padding after the other short ints; sizeof(TrackCand) is unchanged.
     short int m_stop_reason = SR_NotStopped;
 
-    short int m_origin_index = -1;  // index of origin candidate (used for overlaps in Standard)
 
 #ifdef MKFIT_TRACE
   public:
@@ -423,10 +420,8 @@ namespace mkfit {
 
       // state and pickup_layer set in importSeed.
 
-      // expected_num_hots is different for CloneEngine and Std, especially as long as we
-      // instantiate all candidates before purging them.
-      // ce:  N_layer * N_cands ~~ 20 * 6 = 120
-      // std: copies back only a limited subset, so no more.
+      // expected_num_hots for the clone engine, as long as we instantiate all candidates before
+      // purging them: N_layer * N_cands ~~ 20 * 6 = 120.
       m_hots.reserve(expected_num_hots);
       m_hots_size = 0;
       m_hots.clear();

@@ -88,28 +88,35 @@ namespace mkfit {
 
   // Plane: PropagationMPlexPlane.cc
 
-  void helixAtPlane(const MPlexLV& inPar,
-                    const MPlexQI& inChg,
-                    const MPlexHV& plPnt,
-                    const MPlexHV& plNrm,
-                    MPlexQF& pathL,
-                    MPlexLV& outPar,
-                    MPlexLL& errorProp,
-                    MPlexQI& outFailFlag,
-                    const int N_proc,
-                    const PropagationFlags& pflags);
-
-  void propagateHelixToPlaneMPlex(const MPlexLS& inErr,
+  // Propagation to the plane (plPnt, plNrm), the covariance in curvilinear coordinates, transported with the
+  // curvilinear Jacobian.
+  void propagateHelixToPlaneMPlex(const MPlex5S& inErr,
                                   const MPlexLV& inPar,
                                   const MPlexQI& inChg,
                                   const MPlexHV& plPnt,
                                   const MPlexHV& plNrm,
-                                  MPlexLS& outErr,
+                                  MPlex5S& outErr,
                                   MPlexLV& outPar,
                                   MPlexQI& outFailFlag,
                                   const int N_proc,
                                   const PropagationFlags& pflags,
                                   const MPlexQI* noMatEffPtr = nullptr);
+
+  // Propagation to the layer (R for barrel, Z for endcap) for the hit selection, with curvilinear input errors.
+  // The parameters come from the mini-propagators' closed-form helix (propagate_to_r(), propagate_to_z()) in the
+  // field at the start point. Of outErr only the position block (x, y, z) is filled: the curvilinear error
+  // transported along the path, projected on the layer surface along the track direction (what the CCS
+  // propagation to R / Z gives). The rest of outErr is not set.
+  void propagateHelixToLayerPosErrCurv(const MPlex5S& inErr,
+                                       const MPlexLV& inPar,
+                                       const MPlexQI& inChg,
+                                       const MPlexQF& msRZ,
+                                       const bool isBarrel,
+                                       MPlexLS& outErr,
+                                       MPlexLV& outPar,
+                                       MPlexQI& outFailFlag,
+                                       const int N_proc,
+                                       const PropagationFlags& pflags);
 
   // Common functions: PropagationMPlexCommon.cc
 
@@ -123,6 +130,27 @@ namespace mkfit {
                             // per-lane |p| [GeV] at which the multiple-scattering noise is evaluated, in place
                             // of the running estimate; nullptr = the running estimate
                             const float* msRefP = nullptr);
+
+  // Curvilinear error (q/p, lambda, phi, x_perp, y_perp); parameters stay in CCS.
+
+  // Material effects on a curvilinear error, computed in curvilinear coordinates.
+  void applyMaterialEffects(const MPlexQF& hitsRl,
+                            const MPlexQF& hitsXi,
+                            const MPlexQF& propSign,
+                            const MPlexHV& plNrm,
+                            MPlex5S& outErr,
+                            MPlexLV& outPar,
+                            const int N_proc,
+                            const float* msRefP = nullptr);
+
+  // C = A * B * A^T for the transport, curvilinear->local and local->curvilinear jacobians; C may alias B
+  void similarityCurvProp(const MPlex55& A, const MPlex5S& B, MPlex5S& C);
+  void similarityCurv2Loc(const MPlex55& A, const MPlex5S& B, MPlex5S& C);
+  void similarityLoc2Curv(const MPlex55& A, const MPlex5S& B, MPlex5S& C);
+  void jacobianCCSToCurv(const MPlexLV& par, const MPlexQI& chg, MPlex56& jac);
+  void jacobianCurvToCCS(const MPlexLV& par, const MPlexQI& chg, MPlex65& jac);
+  void convertErrCCSToCurv(const MPlexLS& inErr, const MPlexLV& par, const MPlexQI& chg, MPlex5S& outErr);
+  void convertErrCurvToCCS(const MPlex5S& inErr, const MPlexLV& par, const MPlexQI& chg, MPlexLS& outErr);
 
   void MultHelixPropFull(const MPlexLL& A, const MPlexLS& B, MPlexLL& C);
   void MultHelixPropTranspFull(const MPlexLL& A, const MPlexLL& B, MPlexLS& C);

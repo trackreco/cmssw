@@ -189,7 +189,7 @@ namespace mkfit::final_fit {
                     const FinalFitFlags& ffflags,
                     MPlexLV& outPar,
                     MPlexQF& s,
-                    MPlexLL* J) {
+                    MPlex55* J) {
       FieldAt f;
       field_at_start(in, pflags, f);
       StartTrig t;
@@ -226,7 +226,7 @@ namespace mkfit::final_fit {
                        const FinalFitFlags& ffflags,
                        MPlexLV& outPar,
                        MPlexQF& s,
-                       MPlexLL* J) {
+                       MPlex55* J) {
       if (pflags.use_param_b_field && pflags.use_fit_b_field && ffflags.radial_field_corr) {
         MPlexLV par0{0.0f};
         MPlexQF s0{0.0f};
@@ -245,11 +245,11 @@ namespace mkfit::final_fit {
     // (the energy-loss sign from the pass, or from the path length s), bring phi into range, and restore the start
     // state on lanes that failed.
     void finish_on_plane(const TrackRef& in,
-                         const MPlexLS& inErr,
+                         const MPlex5S& inErr,
                          const MPlexHV& plNrm,
-                         const MPlexLL& J,
+                         const MPlex55& J,
                          const MPlexQF& s,
-                         MPlexLS& outErr,
+                         MPlex5S& outErr,
                          MPlexLV& outPar,
                          MPlexQI& outFailFlag,
                          const Pass& pass,
@@ -387,7 +387,7 @@ namespace mkfit::final_fit {
     }
 
     // The Kalman update of the predicted state (psErr, psPar) with the hits, and its chi2.
-    void update_on_plane(const MPlexLS& psErr,
+    void update_on_plane(const MPlex5S& psErr,
                          const MPlexLV& psPar,
                          const MPlexQI& inChg,
                          const MPlexHS& msErr,
@@ -395,7 +395,7 @@ namespace mkfit::final_fit {
                          const MPlexHV& plNrm,
                          const MPlexHV& plDir,
                          const MPlexHV& plPnt,
-                         MPlexLS& outErr,
+                         MPlex5S& outErr,
                          MPlexLV& outPar,
                          MPlexQF& outChi2,
                          const int N_proc,
@@ -441,86 +441,169 @@ namespace mkfit::final_fit {
 
   }  // namespace
 
-  void propagate(const MPlexLS& inErr,
-                 const MPlexLV& inPar,
-                 const MPlexQI& inChg,
-                 const MPlexHV& plPnt,
-                 const MPlexHV& plNrm,
-                 MPlexLS& outErr,
-                 MPlexLV& outPar,
-                 MPlexQI& outFailFlag,
-                 const int N_proc,
-                 const Pass& pass,
-                 const MPlexQI* noMatEffPtr,
-                 const ModuleMaterial* modMat) {
-    const PropagationFlags& pflags = pass.pflags;
-    const TrackRef in{inPar, inChg, N_proc};
-    const PlaneRef pl{plPnt, plNrm};
+  namespace {
 
-    MPlexLL errorProp{0.0f};
-    MPlexQF s{0.0f};
-    outFailFlag.setVal(0.f);
+    void propagate_impl(const MPlex5S& inErr,
+                        const MPlexLV& inPar,
+                        const MPlexQI& inChg,
+                        const MPlexHV& plPnt,
+                        const MPlexHV& plNrm,
+                        MPlex5S& outErr,
+                        MPlexLV& outPar,
+                        MPlexQI& outFailFlag,
+                        const int N_proc,
+                        const Pass& pass,
+                        const MPlexQI* noMatEffPtr,
+                        const ModuleMaterial* modMat) {
+      const PropagationFlags& pflags = pass.pflags;
+      const TrackRef in{inPar, inChg, N_proc};
+      const PlaneRef pl{plPnt, plNrm};
 
-    step_to_plane(in, pl, pflags, pass.ffflags, outPar, s, &errorProp);
+      // jacobian() sets every element of the curvilinear Jacobian
+      MPlex55 errorProp;
+      MPlexQF s{0.0f};
+      outFailFlag.setVal(0.f);
 
-    finish_on_plane(in, inErr, plNrm, errorProp, s, outErr, outPar, outFailFlag, pass, noMatEffPtr, modMat);
-  }
+      step_to_plane(in, pl, pflags, pass.ffflags, outPar, s, &errorProp);
 
-  void propagate_sub_steps(const MPlexLS& inErr,
-                           const MPlexLV& inPar,
-                           const MPlexQI& inChg,
-                           const MPlexHV& plPnt,
-                           const MPlexHV& plNrm,
-                           MPlexLS& outErr,
-                           MPlexLV& outPar,
-                           MPlexQI& outFailFlag,
-                           const int N_proc,
-                           const Pass& pass,
-                           const int nSub,
-                           const bool* split,
-                           const MPlexQI* noMatEffPtr,
-                           const ModuleMaterial* modMat) {
-    const PropagationFlags& pflags = pass.pflags;
-    const FinalFitFlags& ffflags = pass.ffflags;
-    const TrackRef in{inPar, inChg, N_proc};
-    const PlaneRef pl{plPnt, plNrm};
-    outFailFlag.setVal(0);
+      finish_on_plane(in, inErr, plNrm, errorProp, s, outErr, outPar, outFailFlag, pass, noMatEffPtr, modMat);
+    }
 
-    // the first nSub - 1 sub-steps, of fixed path length (none with nSub == 1)
-    MPlexLV par = inPar;
-    MPF sTot{0.0f};
-    if (nSub > 1) {
-      MPF step = first_path_estimate(in, pl, pflags);
-      for (int n = 0; n < NN; ++n)
-        step[n] = (n < N_proc && (split == nullptr || split[n])) ? step[n] / nSub : 0.f;
-      for (int ks = 1; ks < nSub; ++ks) {
-        fixed_length_sub_step(par, inChg, step, N_proc, pflags, ffflags);
-        sTot = sTot + step;
+    void propagate_sub_steps_impl(const MPlex5S& inErr,
+                                  const MPlexLV& inPar,
+                                  const MPlexQI& inChg,
+                                  const MPlexHV& plPnt,
+                                  const MPlexHV& plNrm,
+                                  MPlex5S& outErr,
+                                  MPlexLV& outPar,
+                                  MPlexQI& outFailFlag,
+                                  const int N_proc,
+                                  const Pass& pass,
+                                  const int nSub,
+                                  const bool* split,
+                                  const MPlexQI* noMatEffPtr,
+                                  const ModuleMaterial* modMat) {
+      const PropagationFlags& pflags = pass.pflags;
+      const FinalFitFlags& ffflags = pass.ffflags;
+      const TrackRef in{inPar, inChg, N_proc};
+      const PlaneRef pl{plPnt, plNrm};
+      outFailFlag.setVal(0);
+
+      // the first nSub - 1 sub-steps, of fixed path length (none with nSub == 1)
+      MPlexLV par = inPar;
+      MPF sTot{0.0f};
+      if (nSub > 1) {
+        MPF step = first_path_estimate(in, pl, pflags);
+        for (int n = 0; n < NN; ++n)
+          step[n] = (n < N_proc && (split == nullptr || split[n])) ? step[n] / nSub : 0.f;
+        for (int ks = 1; ks < nSub; ++ks) {
+          fixed_length_sub_step(par, inChg, step, N_proc, pflags, ffflags);
+          sTot = sTot + step;
+        }
+      }
+
+      // the last sub-step onto the plane, parameters only
+      MPF sLast{0.0f};
+      step_to_plane(TrackRef{par, inChg, N_proc}, pl, pflags, ffflags, outPar, sLast, nullptr);
+      sTot = sTot + sLast;
+
+      // the field of the whole step (at the chord midpoint with b_field_at_mid), and in it the Jacobian errorProp
+      // of the one-step transport from the start over the accumulated path length
+      FieldAt fW;
+      field_at_start(in, pflags, fW);
+      if (pflags.use_param_b_field && ffflags.b_field_at_mid)
+        field_at_mid(in, outPar, pflags, fW);
+      StartTrig t;
+      start_trig(in, t);
+      MPlexLV parJ{0.0f};
+      MPlex55 errorProp;
+      drift(in, t, fW, sTot, parJ);
+      jacobian(in, t, parJ, fW, sTot, errorProp);
+
+      finish_on_plane(in, inErr, plNrm, errorProp, sTot, outErr, outPar, outFailFlag, pass, noMatEffPtr, modMat);
+    }
+
+    void propagate_update_impl(const MPlex5S& psErr,
+                               const MPlexLV& psPar,
+                               MPlexQI& Chg,
+                               const MPlexHS& msErr,
+                               const MPlexHV& msPar,
+                               const MPlexHV& plNrm,
+                               const MPlexHV& plDir,
+                               const MPlexHV& plPnt,
+                               MPlex5S& outErr,
+                               MPlexLV& outPar,
+                               MPlexQI& outFailFlag,
+                               MPlexQF& outChi2,
+                               const int N_proc,
+                               const Pass& pass,
+                               const MPlexQI* noMatEffPtr,
+                               const MPlexQI* doCPE,
+                               cpe_func cpe_corr_func,
+                               const ModuleMaterial* modMat,
+                               const LocalStatesOut* localStates) {
+      // Sub-steps for the lanes not yet on their plane.
+      bool split[NN] = {false};
+      bool any_split = false;
+      if (pass.n_sub > 1) {
+        for (int i = 0; i < N_proc; ++i) {
+          const float d = (plPnt.constAt(i, 0, 0) - psPar.constAt(i, 0, 0)) * plNrm.constAt(i, 0, 0) +
+                          (plPnt.constAt(i, 1, 0) - psPar.constAt(i, 1, 0)) * plNrm.constAt(i, 1, 0) +
+                          (plPnt.constAt(i, 2, 0) - psPar.constAt(i, 2, 0)) * plNrm.constAt(i, 2, 0);
+          if (d != 0.f) {
+            split[i] = true;
+            any_split = true;
+          }
+        }
+      }
+
+      MPlex5S propErr;
+      MPlexLV propPar;
+      if (any_split)
+        propagate_sub_steps_impl(psErr,
+                                 psPar,
+                                 Chg,
+                                 plPnt,
+                                 plNrm,
+                                 propErr,
+                                 propPar,
+                                 outFailFlag,
+                                 N_proc,
+                                 pass,
+                                 pass.n_sub,
+                                 split,
+                                 noMatEffPtr,
+                                 modMat);
+      else
+        propagate_impl(
+            psErr, psPar, Chg, plPnt, plNrm, propErr, propPar, outFailFlag, N_proc, pass, noMatEffPtr, modMat);
+      update_on_plane(propErr,
+                      propPar,
+                      Chg,
+                      msErr,
+                      msPar,
+                      plNrm,
+                      plDir,
+                      plPnt,
+                      outErr,
+                      outPar,
+                      outChi2,
+                      N_proc,
+                      pass.pflags,
+                      doCPE,
+                      cpe_corr_func,
+                      localStates);
+      for (int n = 0; n < NN; ++n) {
+        if (outPar.At(n, 3, 0) < 0) {
+          Chg.At(n, 0, 0) = -Chg.At(n, 0, 0);
+          outPar.At(n, 3, 0) = -outPar.At(n, 3, 0);
+        }
       }
     }
 
-    // the last sub-step onto the plane, parameters only
-    MPF sLast{0.0f};
-    step_to_plane(TrackRef{par, inChg, N_proc}, pl, pflags, ffflags, outPar, sLast, nullptr);
-    sTot = sTot + sLast;
+  }  // namespace
 
-    // the field of the whole step (at the chord midpoint with b_field_at_mid), and in it the Jacobian errorProp
-    // of the one-step transport from the start over the accumulated path length
-    FieldAt fW;
-    field_at_start(in, pflags, fW);
-    if (pflags.use_param_b_field && ffflags.b_field_at_mid)
-      field_at_mid(in, outPar, pflags, fW);
-    StartTrig t;
-    start_trig(in, t);
-    MPlexLV parJ{0.0f};
-    MPlexLL errorProp{0.0f};
-    drift(in, t, fW, sTot, parJ);
-    jacobian(in, t, parJ, fW, sTot, errorProp);
-
-    finish_on_plane(in, inErr, plNrm, errorProp, sTot, outErr, outPar, outFailFlag, pass, noMatEffPtr, modMat);
-  }
-
-  void propagate_update(const MPlexLS& psErr,
+  void propagate_update(const MPlex5S& psErr,
                         const MPlexLV& psPar,
                         MPlexQI& Chg,
                         const MPlexHS& msErr,
@@ -528,7 +611,7 @@ namespace mkfit::final_fit {
                         const MPlexHV& plNrm,
                         const MPlexHV& plDir,
                         const MPlexHV& plPnt,
-                        MPlexLS& outErr,
+                        MPlex5S& outErr,
                         MPlexLV& outPar,
                         MPlexQI& outFailFlag,
                         MPlexQF& outChi2,
@@ -539,62 +622,25 @@ namespace mkfit::final_fit {
                         cpe_func cpe_corr_func,
                         const ModuleMaterial* modMat,
                         const LocalStatesOut* localStates) {
-    // Sub-steps for the lanes not yet on their plane.
-    bool split[NN] = {false};
-    bool any_split = false;
-    if (pass.n_sub > 1) {
-      for (int i = 0; i < N_proc; ++i) {
-        const float d = (plPnt.constAt(i, 0, 0) - psPar.constAt(i, 0, 0)) * plNrm.constAt(i, 0, 0) +
-                        (plPnt.constAt(i, 1, 0) - psPar.constAt(i, 1, 0)) * plNrm.constAt(i, 1, 0) +
-                        (plPnt.constAt(i, 2, 0) - psPar.constAt(i, 2, 0)) * plNrm.constAt(i, 2, 0);
-        if (d != 0.f) {
-          split[i] = true;
-          any_split = true;
-        }
-      }
-    }
-
-    MPlexLS propErr;
-    MPlexLV propPar;
-    if (any_split)
-      propagate_sub_steps(psErr,
+    propagate_update_impl(psErr,
                           psPar,
                           Chg,
-                          plPnt,
+                          msErr,
+                          msPar,
                           plNrm,
-                          propErr,
-                          propPar,
+                          plDir,
+                          plPnt,
+                          outErr,
+                          outPar,
                           outFailFlag,
+                          outChi2,
                           N_proc,
                           pass,
-                          pass.n_sub,
-                          split,
                           noMatEffPtr,
-                          modMat);
-    else
-      propagate(psErr, psPar, Chg, plPnt, plNrm, propErr, propPar, outFailFlag, N_proc, pass, noMatEffPtr, modMat);
-    update_on_plane(propErr,
-                    propPar,
-                    Chg,
-                    msErr,
-                    msPar,
-                    plNrm,
-                    plDir,
-                    plPnt,
-                    outErr,
-                    outPar,
-                    outChi2,
-                    N_proc,
-                    pass.pflags,
-                    doCPE,
-                    cpe_corr_func,
-                    localStates);
-    for (int n = 0; n < NN; ++n) {
-      if (outPar.At(n, 3, 0) < 0) {
-        Chg.At(n, 0, 0) = -Chg.At(n, 0, 0);
-        outPar.At(n, 3, 0) = -outPar.At(n, 3, 0);
-      }
-    }
+                          doCPE,
+                          cpe_corr_func,
+                          modMat,
+                          localStates);
   }
 
   //==============================================================================

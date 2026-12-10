@@ -125,19 +125,8 @@ namespace mkfit {
 
   //------------------------------------------------------------------------------
 
-  void kalmanUpdatePlane(const MPlexLS& psErr,
-                         const MPlexLV& psPar,
-                         const MPlexQI& Chg,
-                         const MPlexHS& msErr,
-                         const MPlexHV& msPar,
-                         const MPlexHV& plNrm,
-                         const MPlexHV& plDir,
-                         const MPlexHV& plPnt,
-                         MPlexLS& outErr,
-                         MPlexLV& outPar,
-                         const int N_proc);
-
-  void kalmanPropagateAndUpdatePlane(const MPlexLS& psErr,
+  // The covariance in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp), the parameters in CCS.
+  void kalmanPropagateAndUpdatePlane(const MPlex5S& psErr,
                                      const MPlexLV& psPar,
                                      MPlexQI& Chg,
                                      const MPlexHS& msErr,
@@ -145,25 +134,16 @@ namespace mkfit {
                                      const MPlexHV& plNrm,
                                      const MPlexHV& plDir,
                                      const MPlexHV& plPnt,
-                                     MPlexLS& outErr,
+                                     MPlex5S& outErr,
                                      MPlexLV& outPar,
                                      MPlexQI& outFailFlag,
                                      const int N_proc,
                                      const PropagationFlags& propFlags,
                                      const bool propToHit);
 
-  void kalmanComputeChi2Plane(const MPlexLS& psErr,
-                              const MPlexLV& psPar,
-                              const MPlexQI& inChg,
-                              const MPlexHS& msErr,
-                              const MPlexHV& msPar,
-                              const MPlexHV& plNrm,
-                              const MPlexHV& plDir,
-                              const MPlexHV& plPnt,
-                              MPlexQF& outChi2,
-                              const int N_proc);
-
-  void kalmanPropagateAndComputeChi2Plane(const MPlexLS& psErr,
+  // The covariance in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp), the parameters in CCS.
+  // If propErr is given, the propagated error is also returned (with propPar, the state on the plane).
+  void kalmanPropagateAndComputeChi2Plane(const MPlex5S& psErr,
                                           const MPlexLV& psPar,
                                           const MPlexQI& inChg,
                                           const MPlexHS& msErr,
@@ -176,24 +156,12 @@ namespace mkfit {
                                           MPlexQI& outFailFlag,
                                           const int N_proc,
                                           const PropagationFlags& propFlags,
-                                          const bool propToHit);
+                                          const bool propToHit,
+                                          MPlex5S* propErr = nullptr);
 
-  void kalmanOperationPlane(const int kfOp,
-                            const MPlexLS& psErr,
-                            const MPlexLV& psPar,
-                            const MPlexQI& Chg,
-                            const MPlexHS& msErr,
-                            const MPlexHV& msPar,
-                            const MPlexHV& plNrm,
-                            const MPlexHV& plDir,
-                            const MPlexHV& plPnt,
-                            MPlexLS& outErr,
-                            MPlexLV& outPar,
-                            MPlexQF& outChi2,
-                            const int N_proc);
-
+  // The covariance in curvilinear coordinates (q/p, lambda, phi, x_perp, y_perp), the parameters in CCS.
   void kalmanOperationPlaneLocal(const int kfOp,
-                                 const MPlexLS& psErr,
+                                 const MPlex5S& psErr,
                                  const MPlexLV& psPar,
                                  const MPlexQI& Chg,
                                  const MPlexHS& msErr,
@@ -201,7 +169,7 @@ namespace mkfit {
                                  const MPlexHV& plNrm,
                                  const MPlexHV& plDir,
                                  const MPlexHV& plPnt,
-                                 MPlexLS& outErr,
+                                 MPlex5S& outErr,
                                  MPlexLV& outPar,
                                  MPlexQF& outChi2,
                                  const int N_proc,

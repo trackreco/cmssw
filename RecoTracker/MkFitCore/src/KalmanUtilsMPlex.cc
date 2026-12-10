@@ -741,52 +741,6 @@ namespace {
 #include "K62HC.ah"
   }
 
-  void JacCCS2Loc(const MPlex55& A, const MPlex56& B, MPlex56& C) {
-    typedef float T;
-    const idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "JacCCS2Loc.ah"
-  }
-
-  void PsErrLoc(const MPlex56& A, const MPlexLS& B, MPlex56& C) {
-    // C = A * B
-
-    typedef float T;
-    const Matriplex::idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "PsErrLoc.ah"
-  }
-
-  void PsErrLocTransp(const MPlex56& B, const MPlex56& A, MPlex5S& C) {
-    // C = B * AT;
-
-    typedef float T;
-    const Matriplex::idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "PsErrLocTransp.ah"
-  }
-
   void PsErrLocUpd(const MPlex55& A, const MPlex5S& B, MPlex5S& C) {
     // C = A * B;
 
@@ -801,54 +755,6 @@ namespace {
     ASSUME_ALIGNED(c, 64);
 
 #include "PsErrLocUpd.ah"
-  }
-
-  void JacLoc2CCS(const MPlex65& A, const MPlex55& B, MPlex65& C) {
-    // C = A * B;
-
-    typedef float T;
-    const Matriplex::idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "JacLoc2CCS.ah"
-  }
-
-  void OutErrCCS(const MPlex65& A, const MPlex5S& B, MPlex65& C) {
-    // C = A * B
-
-    typedef float T;
-    const Matriplex::idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "OutErrCCS.ah"
-  }
-
-  void OutErrCCSTransp(const MPlex65& B, const MPlex65& A, MPlexLS& C) {
-    // C = B * AT;
-
-    typedef float T;
-    const Matriplex::idx_t N = NN;
-
-    const T* a = A.fArray;
-    ASSUME_ALIGNED(a, 64);
-    const T* b = B.fArray;
-    ASSUME_ALIGNED(b, 64);
-    T* c = C.fArray;
-    ASSUME_ALIGNED(c, 64);
-
-#include "OutErrCCSTransp.ah"
   }
 
   //Warning: MultFull is not vectorized!
@@ -902,6 +808,7 @@ namespace {
   // those will never get accessed in the code (read from or written into).
 
   CMS_SA_ALLOW mkfit::MPlexLS dummy_err;
+  CMS_SA_ALLOW mkfit::MPlex5S dummy_err_curv;
   CMS_SA_ALLOW mkfit::MPlexLV dummy_par;
   CMS_SA_ALLOW mkfit::MPlexQF dummy_chi2;
 }  // namespace
@@ -1118,33 +1025,60 @@ namespace mkfit {
   // Kalman operations - Plane
   //==============================================================================
 
-  void kalmanUpdatePlane(const MPlexLS& psErr,
-                         const MPlexLV& psPar,
-                         const MPlexQI& Chg,
-                         const MPlexHS& msErr,
-                         const MPlexHV& msPar,
-                         const MPlexHV& plNrm,
-                         const MPlexHV& plDir,
-                         const MPlexHV& plPnt,
-                         MPlexLS& outErr,
-                         MPlexLV& outPar,
-                         const int N_proc) {
-    kalmanOperationPlaneLocal(KFO_Update_Params | KFO_Local_Cov,
-                              psErr,
-                              psPar,
-                              Chg,
-                              msErr,
-                              msPar,
-                              plNrm,
-                              plDir,
-                              plPnt,
-                              outErr,
-                              outPar,
-                              dummy_chi2,
-                              N_proc);
-  }
+  namespace {
+    void kalmanPropagateAndUpdatePlane_impl(const MPlex5S& psErr,
+                                            const MPlexLV& psPar,
+                                            MPlexQI& Chg,
+                                            const MPlexHS& msErr,
+                                            const MPlexHV& msPar,
+                                            const MPlexHV& plNrm,
+                                            const MPlexHV& plDir,
+                                            const MPlexHV& plPnt,
+                                            MPlex5S& outErr,
+                                            MPlexLV& outPar,
+                                            MPlexQI& outFailFlag,
+                                            const int N_proc,
+                                            const PropagationFlags& propFlags,
+                                            const bool propToHit) {
+      if (propToHit) {
+        MPlex5S propErr;
+        MPlexLV propPar;
+        propagateHelixToPlaneMPlex(psErr, psPar, Chg, plPnt, plNrm, propErr, propPar, outFailFlag, N_proc, propFlags);
 
-  void kalmanPropagateAndUpdatePlane(const MPlexLS& psErr,
+        kalmanOperationPlaneLocal(KFO_Update_Params | KFO_Local_Cov,
+                                  propErr,
+                                  propPar,
+                                  Chg,
+                                  msErr,
+                                  msPar,
+                                  plNrm,
+                                  plDir,
+                                  plPnt,
+                                  outErr,
+                                  outPar,
+                                  dummy_chi2,
+                                  N_proc);
+      } else {
+        kalmanOperationPlaneLocal(KFO_Update_Params | KFO_Local_Cov,
+                                  psErr,
+                                  psPar,
+                                  Chg,
+                                  msErr,
+                                  msPar,
+                                  plNrm,
+                                  plDir,
+                                  plPnt,
+                                  outErr,
+                                  outPar,
+                                  dummy_chi2,
+                                  N_proc);
+      }
+
+      kalmanCheckChargeFlip(outPar, Chg, N_proc);
+    }
+  }  // namespace
+
+  void kalmanPropagateAndUpdatePlane(const MPlex5S& psErr,
                                      const MPlexLV& psPar,
                                      MPlexQI& Chg,
                                      const MPlexHS& msErr,
@@ -1152,77 +1086,75 @@ namespace mkfit {
                                      const MPlexHV& plNrm,
                                      const MPlexHV& plDir,
                                      const MPlexHV& plPnt,
-                                     MPlexLS& outErr,
+                                     MPlex5S& outErr,
                                      MPlexLV& outPar,
                                      MPlexQI& outFailFlag,
                                      const int N_proc,
                                      const PropagationFlags& propFlags,
                                      const bool propToHit) {
-    if (propToHit) {
-      MPlexLS propErr;
-      MPlexLV propPar;
-      propagateHelixToPlaneMPlex(psErr, psPar, Chg, plPnt, plNrm, propErr, propPar, outFailFlag, N_proc, propFlags);
-
-      kalmanOperationPlaneLocal(KFO_Update_Params | KFO_Local_Cov,
-                                propErr,
-                                propPar,
-                                Chg,
-                                msErr,
-                                msPar,
-                                plNrm,
-                                plDir,
-                                plPnt,
-                                outErr,
-                                outPar,
-                                dummy_chi2,
-                                N_proc);
-    } else {
-      kalmanOperationPlaneLocal(KFO_Update_Params | KFO_Local_Cov,
-                                psErr,
-                                psPar,
-                                Chg,
-                                msErr,
-                                msPar,
-                                plNrm,
-                                plDir,
-                                plPnt,
-                                outErr,
-                                outPar,
-                                dummy_chi2,
-                                N_proc);
-    }
-
-    kalmanCheckChargeFlip(outPar, Chg, N_proc);
+    kalmanPropagateAndUpdatePlane_impl(
+        psErr, psPar, Chg, msErr, msPar, plNrm, plDir, plPnt, outErr, outPar, outFailFlag, N_proc, propFlags, propToHit);
   }
 
   //------------------------------------------------------------------------------
 
-  void kalmanComputeChi2Plane(const MPlexLS& psErr,
-                              const MPlexLV& psPar,
-                              const MPlexQI& inChg,
-                              const MPlexHS& msErr,
-                              const MPlexHV& msPar,
-                              const MPlexHV& plNrm,
-                              const MPlexHV& plDir,
-                              const MPlexHV& plPnt,
-                              MPlexQF& outChi2,
-                              const int N_proc) {
-    kalmanOperationPlaneLocal(KFO_Calculate_Chi2,
-                              psErr,
-                              psPar,
-                              inChg,
-                              msErr,
-                              msPar,
-                              plNrm,
-                              plDir,
-                              plPnt,
-                              dummy_err,
-                              dummy_par,
-                              outChi2,
-                              N_proc);
-  }
+  namespace {
+    void kalmanPropagateAndComputeChi2Plane_impl(const MPlex5S& psErr,
+                                                 const MPlexLV& psPar,
+                                                 const MPlexQI& inChg,
+                                                 const MPlexHS& msErr,
+                                                 const MPlexHV& msPar,
+                                                 const MPlexHV& plNrm,
+                                                 const MPlexHV& plDir,
+                                                 const MPlexHV& plPnt,
+                                                 MPlexQF& outChi2,
+                                                 MPlexLV& propPar,
+                                                 MPlexQI& outFailFlag,
+                                                 const int N_proc,
+                                                 const PropagationFlags& propFlags,
+                                                 const bool propToHit,
+                                                 MPlex5S* outPropErr = nullptr) {
+      propPar = psPar;
+      if (propToHit) {
+        MPlex5S propErr;
+        propagateHelixToPlaneMPlex(psErr, psPar, inChg, plPnt, plNrm, propErr, propPar, outFailFlag, N_proc, propFlags);
+        if (outPropErr)
+          *outPropErr = propErr;
 
-  void kalmanPropagateAndComputeChi2Plane(const MPlexLS& psErr,
+        kalmanOperationPlaneLocal(KFO_Calculate_Chi2,
+                                  propErr,
+                                  propPar,
+                                  inChg,
+                                  msErr,
+                                  msPar,
+                                  plNrm,
+                                  plDir,
+                                  plPnt,
+                                  dummy_err_curv,
+                                  dummy_par,
+                                  outChi2,
+                                  N_proc);
+      } else {
+        if (outPropErr)
+          *outPropErr = psErr;
+        kalmanOperationPlaneLocal(KFO_Calculate_Chi2,
+                                  psErr,
+                                  psPar,
+                                  inChg,
+                                  msErr,
+                                  msPar,
+                                  plNrm,
+                                  plDir,
+                                  plPnt,
+                                  dummy_err_curv,
+                                  dummy_par,
+                                  outChi2,
+                                  N_proc);
+      }
+    }
+  }  // namespace
+
+  void kalmanPropagateAndComputeChi2Plane(const MPlex5S& psErr,
                                           const MPlexLV& psPar,
                                           const MPlexQI& inChg,
                                           const MPlexHS& msErr,
@@ -1235,40 +1167,23 @@ namespace mkfit {
                                           MPlexQI& outFailFlag,
                                           const int N_proc,
                                           const PropagationFlags& propFlags,
-                                          const bool propToHit) {
-    propPar = psPar;
-    if (propToHit) {
-      MPlexLS propErr;
-      propagateHelixToPlaneMPlex(psErr, psPar, inChg, plPnt, plNrm, propErr, propPar, outFailFlag, N_proc, propFlags);
-
-      kalmanOperationPlaneLocal(KFO_Calculate_Chi2,
-                                propErr,
-                                propPar,
-                                inChg,
-                                msErr,
-                                msPar,
-                                plNrm,
-                                plDir,
-                                plPnt,
-                                dummy_err,
-                                dummy_par,
-                                outChi2,
-                                N_proc);
-    } else {
-      kalmanOperationPlaneLocal(KFO_Calculate_Chi2,
-                                psErr,
-                                psPar,
-                                inChg,
-                                msErr,
-                                msPar,
-                                plNrm,
-                                plDir,
-                                plPnt,
-                                dummy_err,
-                                dummy_par,
-                                outChi2,
-                                N_proc);
-    }
+                                          const bool propToHit,
+                                          MPlex5S* propErr) {
+    kalmanPropagateAndComputeChi2Plane_impl(psErr,
+                                            psPar,
+                                            inChg,
+                                            msErr,
+                                            msPar,
+                                            plNrm,
+                                            plDir,
+                                            plPnt,
+                                            outChi2,
+                                            propPar,
+                                            outFailFlag,
+                                            N_proc,
+                                            propFlags,
+                                            propToHit,
+                                            propErr);
   }
 
   //------------------------------------------------------------------------------
@@ -1293,7 +1208,7 @@ namespace mkfit {
 
     // The predicted state and its covariance psErr in the local frame of the plane (plNrm, plDir).
     void to_local(const TrackRef& pred,
-                  const MPlexLS& psErr,
+                  const MPlex5S& psErr,
                   const PlaneRef& pl,
                   const MPlexHV& plDir,
                   const MPlexQF& bFld,
@@ -1364,22 +1279,6 @@ namespace mkfit {
         pzSign(n, 0, 0) = plo(n, 0, 2) > 0.f ? 1 : -1;
       }
 
-      //now we need the jacobian to convert from CCS to curvilinear
-      // code from TrackState::jacobianCCSToCurvilinear
-      MPlex56 jacCCS2Curv(0.f);
-#pragma omp simd
-      for (int n = 0; n < NN; ++n) {
-        jacCCS2Curv(n, 0, 3) = inChg(n, 0, 0) * sinT(n, 0, 0);
-        jacCCS2Curv(n, 0, 5) = inChg(n, 0, 0) * cosT(n, 0, 0) * psPar(n, 3, 0);
-        jacCCS2Curv(n, 1, 5) = -1.f;
-        jacCCS2Curv(n, 2, 4) = 1.f;
-        jacCCS2Curv(n, 3, 0) = -sinP(n, 0, 0);
-        jacCCS2Curv(n, 3, 1) = cosP(n, 0, 0);
-        jacCCS2Curv(n, 4, 0) = -cosP(n, 0, 0) * cosT(n, 0, 0);
-        jacCCS2Curv(n, 4, 1) = -sinP(n, 0, 0) * cosT(n, 0, 0);
-        jacCCS2Curv(n, 4, 2) = sinT(n, 0, 0);
-      }
-
       //now we need the jacobian from curv to local
       // code from TrackingTools/AnalyticalJacobians/src/JacobianCurvilinearToLocal.cc
       MPlexHV un;
@@ -1398,7 +1297,8 @@ namespace mkfit {
       RotateVectorOnPlane(rot, un, u);
       MPlexHV v;
       RotateVectorOnPlane(rot, vn, v);
-      MPlex55 jacCurv2Loc(0.f);
+      // The curvilinear similarity reads only the elements set below.
+      MPlex55 jacCurv2Loc;
 #pragma omp simd
       for (int n = 0; n < NN; ++n) {
         const float bF = bFld(n, 0, 0);
@@ -1425,14 +1325,8 @@ namespace mkfit {
         //
       }
 
-      // jacobian for converting from CCS to Loc (via Curv)
-      MPlex56 jacCCS2Loc;
-      JacCCS2Loc(jacCurv2Loc, jacCCS2Curv, jacCCS2Loc);
-
-      // local error!
-      MPlex56 temp56;
-      PsErrLoc(jacCCS2Loc, psErr, temp56);
-      PsErrLocTransp(temp56, jacCCS2Loc, psErrLoc);
+      // local error
+      similarityCurv2Loc(jacCurv2Loc, psErr, psErrLoc);
     }
 
     // The measurement (msPar, msErr) in the local frame of the plane.
@@ -1574,21 +1468,22 @@ namespace mkfit {
       PsErrLocUpd(ImKH, psErrLoc, psErrLoc_upd);
     }
 
-    // The updated state back in global coordinates (CCS): parameters and covariance.
+    // The updated state back in global coordinates: the parameters in CCS, the covariance in curvilinear
+    // coordinates.
     void to_global(const LocalUpd& U,
                    const LocalPred& L,
                    const PlaneRef& pl,
                    const MPlexQI& inChg,
                    const MPlexQF& bFld,
                    MPlexLV& outPar,
-                   MPlexLS& outErr) {
+                   MPlex5S& outErr) {
       const MPlexHV& plPnt = pl.pnt;
       const MPlexHH& rot = L.rot;
       const MPlex5V& lp = L.lp;
       const MPlexQI& pzSign = L.pz_sign;
       const MPlex5V& lp_upd = U.lp;
       const MPlex5S& psErrLoc_upd = U.err;
-      MPlexQF sinP, sinT, cosP, cosT, pt;
+      MPlexQF pt;
       MPlexHV un, vn;
 
       //convert local updated parameters into CCS
@@ -1616,15 +1511,9 @@ namespace mkfit {
       MPlexHV gpu;
       RotateVectorOnPlaneTransp(rot, lpu, gpu);
 
-      MPlexQF p;
 #pragma omp simd
       for (int n = 0; n < NN; ++n) {
         pt(n, 0, 0) = std::sqrt(gpu.At(n, 0, 0) * gpu.At(n, 0, 0) + gpu.At(n, 0, 1) * gpu.At(n, 0, 1));
-        p(n, 0, 0) = std::sqrt(pt.At(n, 0, 0) * pt.At(n, 0, 0) + gpu.At(n, 0, 2) * gpu.At(n, 0, 2));
-        sinP(n, 0, 0) = gpu.At(n, 0, 1) / pt(n, 0, 0);
-        cosP(n, 0, 0) = gpu.At(n, 0, 0) / pt(n, 0, 0);
-        sinT(n, 0, 0) = pt(n, 0, 0) / p(n, 0, 0);
-        cosT(n, 0, 0) = gpu.At(n, 0, 2) / p(n, 0, 0);
       }
 
 #pragma omp simd
@@ -1637,23 +1526,10 @@ namespace mkfit {
         outPar(n, 0, 5) = getTheta(pt(n, 0, 0), gpu.At(n, 0, 2));
       }
 
-      //now we need the jacobian to convert from curvilinear to CCS
-      // code from TrackState::jacobianCurvilinearToCCS
-      MPlex65 jacCurv2CCS(0.f);
 #pragma omp simd
       for (int n = 0; n < NN; ++n) {
-        jacCurv2CCS(n, 0, 3) = -sinP(n, 0, 0);
-        jacCurv2CCS(n, 0, 4) = -cosT(n, 0, 0) * cosP(n, 0, 0);
-        jacCurv2CCS(n, 1, 3) = cosP(n, 0, 0);
-        jacCurv2CCS(n, 1, 4) = -cosT(n, 0, 0) * sinP(n, 0, 0);
-        jacCurv2CCS(n, 2, 4) = sinT(n, 0, 0);
-        jacCurv2CCS(n, 3, 0) = inChg(n, 0, 0) / sinT(n, 0, 0);
-        jacCurv2CCS(n, 3, 1) = outPar(n, 3, 0) * cosT(n, 0, 0) / sinT(n, 0, 0);
-        jacCurv2CCS(n, 4, 2) = 1.f;
-        jacCurv2CCS(n, 5, 1) = -1.f;
         if (std::signbit(lp_upd(n, 0, 0)) != std::signbit(lp(n, 0, 0))) {
           outPar(n, 0, 3) = -outPar(n, 0, 3);
-          jacCurv2CCS(n, 3, 0) = -jacCurv2CCS(n, 3, 0);
         }
       }
 
@@ -1678,7 +1554,8 @@ namespace mkfit {
         vn(n, 0, 0) = -tn(n, 0, 2) * un(n, 0, 1);
         vn(n, 0, 1) = tn(n, 0, 2) * un(n, 0, 0);
       }
-      MPlex55 jacLoc2Curv(0.f);
+      // The curvilinear similarity reads only the elements set below.
+      MPlex55 jacLoc2Curv;
 #pragma omp simd
       for (int n = 0; n < NN; ++n) {
         const float bF = bFld(n, 0, 0);
@@ -1702,14 +1579,8 @@ namespace mkfit {
         jacLoc2Curv(n, 2, 4) = tnl(n, 0, 1) * (cosz * cosl1);
       }
 
-      // jacobian for converting from Loc to CCS (via Curv)
-      MPlex65 jacLoc2CCS;
-      JacLoc2CCS(jacCurv2CCS, jacLoc2Curv, jacLoc2CCS);
-
-      // CCS error!
-      MPlex65 temp65;
-      OutErrCCS(jacLoc2CCS, psErrLoc_upd, temp65);
-      OutErrCCSTransp(temp65, jacLoc2CCS, outErr);
+      // curvilinear error
+      similarityLoc2Curv(jacLoc2Curv, psErrLoc_upd, outErr);
 
 #ifdef DEBUG
       {
@@ -1724,8 +1595,65 @@ namespace mkfit {
 
   //------------------------------------------------------------------------------
 
+  namespace {
+    void kalmanOperationPlaneLocal_impl(const int kfOp,
+                                        const MPlex5S& psErr,
+                                        const MPlexLV& psPar,
+                                        const MPlexQI& inChg,
+                                        const MPlexHS& msErr,
+                                        const MPlexHV& msPar,
+                                        const MPlexHV& plNrm,
+                                        const MPlexHV& plDir,
+                                        const MPlexHV& plPnt,
+                                        MPlex5S& outErr,
+                                        MPlexLV& outPar,
+                                        MPlexQF& outChi2,
+                                        const int N_proc,
+                                        const MPlexQI* doCPE,
+                                        cpe_func cpe_corr_func,
+                                        bool use_param_b_field) {
+#ifdef DEBUG
+      {
+        dmutex_guard;
+        matriplex_print_0(psPar, "psPar:");
+        matriplex_print_0(psErr, "psErr:");
+        matriplex_print_0(msPar, "msPar:");
+        matriplex_print_0(msErr, "msErr:");
+      }
+#endif
+
+      using namespace plane;
+
+      const TrackRef pred{psPar, inChg, N_proc};
+      const PlaneRef pl{plPnt, plNrm};
+
+      MPlexQF bFld;
+      local_field(pred, use_param_b_field, bFld);
+
+      LocalPred L;
+      to_local(pred, psErr, pl, plDir, bFld, L);
+
+      LocalMeas M;
+      measurement(L, msPar, msErr, plPnt, M);
+      if (doCPE && cpe_corr_func)
+        measurement_cpe(*doCPE, cpe_corr_func, L, M);
+
+      Residual R;
+      residual(L, M, R);
+
+      if (kfOp & KFO_Calculate_Chi2)
+        chi2(R, outChi2);
+
+      if (kfOp & KFO_Update_Params) {
+        LocalUpd U;
+        update(L, R, U);
+        to_global(U, L, pl, inChg, bFld, outPar, outErr);
+      }
+    }
+  }  // namespace
+
   void kalmanOperationPlaneLocal(const int kfOp,
-                                 const MPlexLS& psErr,
+                                 const MPlex5S& psErr,
                                  const MPlexLV& psPar,
                                  const MPlexQI& inChg,
                                  const MPlexHS& msErr,
@@ -1733,167 +1661,32 @@ namespace mkfit {
                                  const MPlexHV& plNrm,
                                  const MPlexHV& plDir,
                                  const MPlexHV& plPnt,
-                                 MPlexLS& outErr,
+                                 MPlex5S& outErr,
                                  MPlexLV& outPar,
                                  MPlexQF& outChi2,
                                  const int N_proc,
                                  const MPlexQI* doCPE,
                                  cpe_func cpe_corr_func,
                                  bool use_param_b_field) {
-#ifdef DEBUG
-    {
-      dmutex_guard;
-      matriplex_print_0(psPar, "psPar:");
-      matriplex_print_0(psErr, "psErr:");
-      matriplex_print_0(msPar, "msPar:");
-      matriplex_print_0(msErr, "msErr:");
-    }
-#endif
-
-    using namespace plane;
-
-    const TrackRef pred{psPar, inChg, N_proc};
-    const PlaneRef pl{plPnt, plNrm};
-
-    MPlexQF bFld;
-    local_field(pred, use_param_b_field, bFld);
-
-    LocalPred L;
-    to_local(pred, psErr, pl, plDir, bFld, L);
-
-    LocalMeas M;
-    measurement(L, msPar, msErr, plPnt, M);
-    if (doCPE && cpe_corr_func)
-      measurement_cpe(*doCPE, cpe_corr_func, L, M);
-
-    Residual R;
-    residual(L, M, R);
-
-    if (kfOp & KFO_Calculate_Chi2)
-      chi2(R, outChi2);
-
-    if (kfOp & KFO_Update_Params) {
-      LocalUpd U;
-      update(L, R, U);
-      to_global(U, L, pl, inChg, bFld, outPar, outErr);
-    }
+    kalmanOperationPlaneLocal_impl(kfOp,
+                                   psErr,
+                                   psPar,
+                                   inChg,
+                                   msErr,
+                                   msPar,
+                                   plNrm,
+                                   plDir,
+                                   plPnt,
+                                   outErr,
+                                   outPar,
+                                   outChi2,
+                                   N_proc,
+                                   doCPE,
+                                   cpe_corr_func,
+                                   use_param_b_field);
   }
 
   //------------------------------------------------------------------------------
-
-  void kalmanOperationPlane(const int kfOp,
-                            const MPlexLS& psErr,
-                            const MPlexLV& psPar,
-                            const MPlexQI& inChg,
-                            const MPlexHS& msErr,
-                            const MPlexHV& msPar,
-                            const MPlexHV& plNrm,
-                            const MPlexHV& plDir,
-                            const MPlexHV& plPnt,  //not used, can be removed (fixme)
-                            MPlexLS& outErr,
-                            MPlexLV& outPar,
-                            MPlexQF& outChi2,
-                            const int N_proc) {
-#ifdef DEBUG
-    {
-      dmutex_guard;
-      matriplex_print_0(psPar, "psPar:");
-      matriplex_print_0(psErr, "psErr:");
-      matriplex_print_0(msPar, "msPar:");
-      matriplex_print_0(msErr, "msErr:");
-    }
-#endif
-
-    // Rotate global point on local plane
-
-    // Rotation matrix
-    //    D0  D1   D2
-    //    X0  X1   X2
-    //    N0  N1   N2
-    // where D is the strip direction vector plDir, N is the normal plNrm, and X is the cross product between the two
-
-    MPlex2H prj;
-    for (int n = 0; n < NN; ++n) {
-      prj(n, 0, 0) = plDir(n, 0, 0);
-      prj(n, 0, 1) = plDir(n, 1, 0);
-      prj(n, 0, 2) = plDir(n, 2, 0);
-      prj(n, 1, 0) = plNrm(n, 1, 0) * plDir(n, 2, 0) - plNrm(n, 2, 0) * plDir(n, 1, 0);
-      prj(n, 1, 1) = plNrm(n, 2, 0) * plDir(n, 0, 0) - plNrm(n, 0, 0) * plDir(n, 2, 0);
-      prj(n, 1, 2) = plNrm(n, 0, 0) * plDir(n, 1, 0) - plNrm(n, 1, 0) * plDir(n, 0, 0);
-    }
-
-    MPlexHV res_glo;  //position residual in global coordinates
-    SubtractFirst3(msPar, psPar, res_glo);
-
-    MPlexHS resErr_glo;  //covariance sum in global position coordinates
-    AddIntoUpperLeft3x3(psErr, msErr, resErr_glo);
-
-    MPlex2V res_loc;  //position residual in local coordinates
-    RotateResidualsOnPlane(prj, res_glo, res_loc);
-    MPlex2S resErr_loc;  //covariance sum in local position coordinates
-    MPlex2H temp2H;
-    ProjectResErr(prj, resErr_glo, temp2H);
-    ProjectResErrTransp(prj, temp2H, resErr_loc);
-
-#ifdef DEBUG
-    {
-      dmutex_guard;
-      matriplex_print_0(prj, "prj:");
-      matriplex_print_0(res_glo, "res_glo:");
-      matriplex_print_0(resErr_glo, "resErr_glo:");
-      matriplex_print_0(res_loc, "res_loc:");
-      matriplex_print_0(temp2H, "temp2H:");
-      matriplex_print_0(resErr_loc, "resErr_loc:");
-    }
-#endif
-
-    //invert the 2x2 matrix
-    Matriplex::invertCramerSym(resErr_loc);
-
-    if (kfOp & KFO_Calculate_Chi2) {
-      Chi2Similarity(res_loc, resErr_loc, outChi2);
-
-#ifdef DEBUG
-      {
-        dmutex_guard;
-        matriplex_print_0(resErr_loc, "resErr_loc (Inv):");
-        matriplex_print_0(outChi2, "chi2:");
-      }
-#endif
-    }
-
-    if (kfOp & KFO_Update_Params) {
-      MPlexLS psErrLoc = psErr;
-
-      MPlexH2 tempH2;
-      MPlexL2 K;                           // kalman gain
-      KalmanHTG(prj, resErr_loc, tempH2);  // intermediate term to get kalman gain (H^T*G)
-      KalmanGain(psErrLoc, tempH2, K);
-
-      MultResidualsAdd(K, psPar, res_loc, outPar);
-
-      squashPhiMPlex(outPar, N_proc);  // ensure phi is between |pi|
-
-      MPlexLL tempLL;
-      KHMult(K, prj, tempLL);
-      KHC(tempLL, psErrLoc, outErr);
-      outErr.subtract(psErrLoc, outErr);
-
-#ifdef DEBUG
-      {
-        dmutex_guard;
-        if (kfOp & KFO_Local_Cov)
-          matriplex_print_0(psErrLoc, "psErrLoc:");
-        matriplex_print_0(resErr_loc, "resErr_loc (Inv):");
-        matriplex_print_0(tempH2, "tempH2:");
-        matriplex_print_0(K, "K:");
-        matriplex_print_0(tempLL, "tempLL:");
-        matriplex_print_0(outPar, "outPar:");
-        matriplex_print_0(outErr, "outErr:");
-      }
-#endif
-    }
-  }
 
   //==============================================================================
   // Kalman operations - Endcap

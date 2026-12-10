@@ -160,7 +160,7 @@ namespace mkfit {
         // To print out what has been replaced -- remove when done with short track handling.
 #ifdef DEBUG
         if (ci == m_trk_cands.begin()) {
-          printf("FindTracksStd -- Replacing best cand (%f) with short one (%f) in final sorting\n",
+          printf("mergeCandsAndBestShortOne -- Replacing best cand (%f) with short one (%f) in final sorting\n",
                  m_trk_cands.front().score(),
                  best_short->score());
         }
