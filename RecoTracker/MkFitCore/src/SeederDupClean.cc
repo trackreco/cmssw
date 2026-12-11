@@ -20,6 +20,31 @@ namespace mkfit {
       int tier;                  // outer-tracker hits
       float score;               // the seeder's cleaning score
     };
+
+    struct PcaHelix {
+      float qpt, cot, eta, phi0, z0;
+    };
+
+    // The helix of a state at its point of closest approach to the beam line (x = y = 0), as a circle in the uniform
+    // field bz (T): the state's position x, y, z, its 1/pT ipt, direction phi, theta and charge q. Returns q/pT,
+    // cot(theta), eta, and phi and z at the point of closest approach.
+    PcaHelix pca_helix(float x, float y, float z, float ipt, float phi, float theta, int q, float bz) {
+      const float R = 1.f / (ipt * Const::sol_over_100 * bz);
+      // the centre of the circle (a positive track turns clockwise), the point of closest approach to the beam
+      // line, and the turning angle from there to the state
+      const float cx = x + q * R * std::sin(phi), cy = y - q * R * std::cos(phi);
+      const float rc = std::hypot(cx, cy);
+      const float ax = -cx / rc * R, ay = -cy / rc * R;
+      const float bx = x - cx, by = y - cy;
+      const float alpha = std::abs(std::atan2(ax * by - ay * bx, ax * bx + ay * by));
+      PcaHelix h;
+      h.cot = std::cos(theta) / std::sin(theta);
+      h.eta = std::asinh(h.cot);
+      h.phi0 = phi + q * alpha;
+      h.z0 = z - h.cot * R * alpha;
+      h.qpt = q * ipt;
+      return h;
+    }
   }  // namespace
 
   int seeder_clean_duplicates(const SeederConfig &cfg,
@@ -33,26 +58,26 @@ namespace mkfit {
     if (cfg.dup_sig <= 0 || seeds.empty())
       return 0;
     const int n = seeds.size();
+    // dup_inner: each seed's state at its first hit, from the inward fit over its hits (seeder_beamline_states())
+    TrackVec inner;
+    if (cfg.dup_inner) {
+      inner = seeds;
+      SeederConfig::Fit fit = cfg.fit;
+      fit.beamline_state = 1;
+      seeder_beamline_states(fit, src, ti, inner, nullptr, true);
+    }
     std::vector<DupPar> P(n);
     for (int i = 0; i < n; ++i) {
-      const Track &t = seeds[i];
+      const Track &t = cfg.dup_inner ? inner[i] : seeds[i];
       DupPar &p = P[i];
-      const int q = t.charge();
-      const float phi = t.momPhi(), th = t.theta();
-      const float sth = std::sin(th);
-      const float R = 1.f / (t.invpT() * Const::sol_over_100 * Config::Bfield);
-      // the centre of the circle (a positive track turns clockwise), the point of closest approach to the beam
-      // line, and the turning angle from there to the state
-      const float cx = t.x() + q * R * std::sin(phi), cy = t.y() - q * R * std::cos(phi);
-      const float rc = std::hypot(cx, cy);
-      const float ax = -cx / rc * R, ay = -cy / rc * R;
-      const float bx = t.x() - cx, by = t.y() - cy;
-      const float alpha = std::abs(std::atan2(ax * by - ay * bx, ax * bx + ay * by));
-      p.cot = std::cos(th) / sth;
-      p.eta = std::asinh(p.cot);
-      p.phi0 = phi + q * alpha;
-      p.z0 = t.z() - p.cot * R * alpha;
-      p.qpt = q * t.invpT();
+      // dup_inner 0: the nominal field as a constant, the expression from before dup_inner
+      const PcaHelix h =
+          cfg.dup_inner
+              ? pca_helix(t.x(), t.y(), t.z(), t.invpT(), t.momPhi(), t.theta(), t.charge(),
+                          Config::bFieldFromZR(t.z(), t.posR()))
+              : pca_helix(t.x(), t.y(), t.z(), t.invpT(), t.momPhi(), t.theta(), t.charge(), Config::Bfield);
+      const float sth = std::sin(t.theta());
+      p.qpt = h.qpt, p.cot = h.cot, p.eta = h.eta, p.phi0 = h.phi0, p.z0 = h.z0;
       p.v_qpt = t.errors().At(3, 3);
       p.v_cot = t.errors().At(5, 5) / (sth * sth * sth * sth);
       p.tier = 0;

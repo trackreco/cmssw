@@ -77,6 +77,7 @@ namespace mkfit {
                                      dup_ns_dphi,
                                      dup_ns_dz,
                                      dup_ns_merge,
+                                     dup_inner,
                                      ext_ot,
                                      ext_sig,
                                      ext_eta,
@@ -93,7 +94,7 @@ namespace mkfit {
     // which is the behaviour before them.
     nlohmann::ordered_json j = nlohmann::ordered_json::parse(ifs);
     const nlohmann::ordered_json defaults = SeederConfig();
-    for (const char *key : {"fk_ot1", "fk_ot1_eta", "fk_ot1_gate", "fk_ot2_sig", "fk_ot2_gate", "dup_sig", "dup_shared", "dup_dphi", "dup_dz", "dup_merge", "dup_noshare_eta", "dup_deta", "dup_ns_sig", "dup_ns_dphi", "dup_ns_dz", "dup_ns_merge", "ext_ot", "ext_sig", "ext_eta", "ext_nlay", "ext_any"})
+    for (const char *key : {"fk_ot1", "fk_ot1_eta", "fk_ot1_gate", "fk_ot2_sig", "fk_ot2_gate", "dup_sig", "dup_shared", "dup_dphi", "dup_dz", "dup_merge", "dup_noshare_eta", "dup_deta", "dup_ns_sig", "dup_ns_dphi", "dup_ns_dz", "dup_ns_merge", "dup_inner", "ext_ot", "ext_sig", "ext_eta", "ext_nlay", "ext_any"})
       if (!j.contains(key))
         j[key] = defaults[key];
     if (j.contains("fit"))

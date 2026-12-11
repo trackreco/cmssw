@@ -71,6 +71,7 @@ namespace mkfit {
   // hits), ordered by distance
   // from the origin, and the kept seed is
   // refitted with them (seeder_refit_seeds); a failed refit leaves it as it was.
+  // dup_inner: the helices come from the seeds' inward fits, at their first hits.
   int seeder_clean_duplicates(const SeederConfig &cfg,
                               const SeedHitSource &src,
                               const TrackerInfo &ti,

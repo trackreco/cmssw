@@ -108,6 +108,11 @@ namespace mkfit {
     float dup_ns_dz = 0;
     // dup_ns_merge: the seeds removed in that comparison give their hits to the kept seed too (dup_merge); 0: they don't
     int dup_ns_merge = 1;
+    // dup_inner: both comparisons take each seed's helix from its inward fit over its hits, at its first hit
+    // (seeder_beamline_states() with at_first_hit), in the field at that hit (Config::bFieldFromZR()); a seed whose
+    // inward fit fails keeps its state at the last hit. 0: from the forward fit's state at the last hit, in the
+    // nominal field Config::Bfield. Added 2026-12-10: a file without it gets 0.
+    int dup_inner = 0;
 
     // The outward extension of barrel seeds (seeder_extend_seeds(), MkSeeder.h), after the duplicate cleaning: a
     // seed whose hits are all in the pixel barrel or OT1-P (layers 0-4), with |eta| < ext_eta, takes the best hit
