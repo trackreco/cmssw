@@ -1474,6 +1474,7 @@
  "dup_ns_sig": 3,
  "dup_ns_dphi": 0.02,
  "dup_ns_dz": 0.5,
+ "dup_inner": 1,
  "ext_ot": 1,
  "ext_sig": 3,
  "ext_eta": 99,
