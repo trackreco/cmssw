@@ -372,8 +372,6 @@ namespace mkfit {
         pt1 = track.pT();
         for (auto jtrack = itrack + 1; jtrack < ntracks; jtrack++) {
           auto &track2 = tracks[jtrack];
-          if (track.label() == track2.label())
-            continue;
           if (track.algoint() != track2.algoint())
             continue;
 
@@ -663,8 +661,6 @@ namespace mkfit {
         void pair(int itrack, int jtrack) {
           auto &trk = tracks[itrack];
           auto &track2 = tracks[jtrack];
-          if (trk.label() == track2.label())
-            return;
           const float polar1 = polar[itrack];
           const float dpolar = std::abs(polar[jtrack] - polar1);
           if (dpolar > window(itrack, jtrack))
@@ -818,16 +814,12 @@ namespace mkfit {
       // lower index first, as in the pair body.
       const int m = ord.size();
       std::vector<float> cs(m), ps(m);
-      std::vector<int> ls(m);
       for (int p = 0; p < m; ++p) {
         cs[p] = polar[ord[p]];
         ps[p] = dc.phi[ord[p]];
-        ls[p] = tracks[ord[p]].label();
       }
       for (int p = 0; p < m; ++p) {
         for (int q = p + 1; q < m && cs[q] - cs[p] <= maxWindow; ++q) {
-          if (ls[p] == ls[q])
-            continue;
           const bool p_lower = ord[p] < ord[q];
           const float dphi = std::abs(squashPhiMinimal(p_lower ? ps[p] - ps[q] : ps[q] - ps[p]));
           if (dphi > Config::maxdphi)
