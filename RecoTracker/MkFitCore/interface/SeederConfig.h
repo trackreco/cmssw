@@ -167,6 +167,12 @@ namespace mkfit {
       // Added 2026-10-23: a file without these keys gets these defaults.
       int beamline_state = 0;
       float bl_err_rescale = 100.f;
+      // neg_chi2 1: a fit with a negative chi2 increment at any hit fails, as one with a non-finite or negative
+      // variance does; such an increment means the covariance it came from is no longer positive definite. A quad
+      // whose forward fit fails is dropped; a seed whose refit (seeder_refit_seeds()) fails is left as it was; a
+      // seed whose inward fit (seeder_beamline_states()) fails keeps its forward state. 0: such a fit is kept, as
+      // before. Added 2026-12-11: a file without it gets 0.
+      int neg_chi2 = 0;
     };
     Fit fit;
 

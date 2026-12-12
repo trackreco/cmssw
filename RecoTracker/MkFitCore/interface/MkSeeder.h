@@ -44,7 +44,9 @@ namespace mkfit {
   // The seed fit's failures, per call of seeder_make_seeds()
   struct SeedFitCounters {
     int n_bad_helix = 0;  // no helix through the quad
-    int n_fail = 0;       // a failed propagation or update, or a non-finite or negative variance
+    int n_fail = 0;       // a failed propagation or update, a non-finite or negative variance, or, with
+                          // SeederConfig::Fit::neg_chi2, a negative chi2 increment
+    int n_neg_chi2 = 0;   // the fits with a negative chi2 increment at any hit, failed or not
     int n_neg_pos = 0;    // position variances in [-1e-6, 0] cm^2 at the last hit: float rounding, kept
   };
 
