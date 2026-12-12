@@ -127,6 +127,24 @@ namespace mkfit {
     // ext_any: also seeds with hits in the pixel discs (the transition region), not only in the pixel barrel and OT1-P
     int ext_any = 0;
 
+    // The pixel fill (seeder_fill_pixels(), MkSeeder.h), after the outward extension. A seed with >= 3 pixel hits
+    // takes, on each pixel layer it has no hit on, the best hit along its circle through its first, middle and last
+    // pixel hits and its line z = z_first + cot s (s the transverse arc length from its first pixel hit), when the
+    // hit's score (d_rphi / s_rphi)^2 + (dq / s_q)^2 is below pix_fill_sig^2 (pix_fill_sig_disc^2 on the discs when
+    // > 0), with s_rphi = pix_fill_w[0] + pix_fill_w[1] / pT and s_q = pix_fill_w[2] + pix_fill_w[3] / pT in cm, pT in
+    // GeV from the circle, dq in z (barrel) or r (discs). pix_fill 1: only between its first and last pixel hits; 2:
+    // also beyond them. pix_fill_ov: also the best hit on another module of each pixel layer it has a hit on, its
+    // own or one the fill just added (an overlap); 2: no overlap before its third layer. At most
+    // Track::Status::kMaxSeedHits hits, the added ones of smallest s first; the pixel hits ordered by s, the
+    // outer-tracker hits after them; a seed that gained hits is refitted. pix_fill_dedup 1: the duplicate cleaning
+    // runs again after the fill. pix_fill 0: off. Added 2026-12-10: a file without these keys gets these defaults.
+    int pix_fill = 0;
+    std::array<float, 4> pix_fill_w = {0.002f, 0.004f, 0.004f, 0.006f};
+    float pix_fill_sig = 3;
+    float pix_fill_sig_disc = 0;
+    int pix_fill_ov = 0;
+    int pix_fill_dedup = 0;
+
     // The seed fit (seeder_make_seeds(), MkSeeder.h): the state and covariance of a seed from its quad.
     // mode 1: the helix through the first, a middle and the last hit, at the first hit, with the prior
     //   prior_sigma (times prior_scale; sigma(1/pT) relative to the helix's own 1/pT), then the Kalman update
