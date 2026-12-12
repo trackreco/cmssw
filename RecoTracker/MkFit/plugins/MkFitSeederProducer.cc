@@ -176,7 +176,8 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
   mkfit::seeder_beamline_states(seederConfig.fit, src, trackerInfo, seeds, &blCounters);
   LogDebug("MkFitSeederProducer") << counters.quads << " quads found, " << cache.quads.size() << " kept, "
                                   << seeds.size() << " seeds; " << fitCounters.n_bad_helix << " without a helix, "
-                                  << fitCounters.n_fail << " failed fits, " << nDup << " duplicates removed, " << nMerged
+                                  << fitCounters.n_fail << " failed fits, " << fitCounters.n_neg_chi2
+                                  << " with a negative chi2 increment, " << nDup << " duplicates removed, " << nMerged
                                   << " seeds merged, " << nExt << " seeds extended by " << nExtHits << " hits, "
                                   << nFill << " filled with " << nFillHits << " pixel hits, " << nDup2
                                   << " duplicates removed after the fill, " << nMerged2 << " merged, "

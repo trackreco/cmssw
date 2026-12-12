@@ -28,8 +28,15 @@ namespace mkfit {
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::EtaWin, lo, hi, aphi, bphi, aq, bq)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Pattern, layers, win, bwin, sref, eta_win)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::ShapeWin, layer, bin_width, lo, hi)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(
-      SeederConfig::Fit, mode, prior_sigma, prior_scale, pos_from_hit0, fake_sigma, beamline_state, bl_err_rescale)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Fit,
+                                     mode,
+                                     prior_sigma,
+                                     prior_scale,
+                                     pos_from_hit0,
+                                     fake_sigma,
+                                     beamline_state,
+                                     bl_err_rescale,
+                                     neg_chi2)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig,
                                      pt_min,
                                      d0_max,
@@ -109,7 +116,7 @@ namespace mkfit {
       if (!j.contains(key))
         j[key] = defaults[key];
     if (j.contains("fit"))
-      for (const char *key : {"beamline_state", "bl_err_rescale"})
+      for (const char *key : {"beamline_state", "bl_err_rescale", "neg_chi2"})
         if (!j["fit"].contains(key))
           j["fit"][key] = defaults["fit"][key];
     *this = j.get<SeederConfig>();
