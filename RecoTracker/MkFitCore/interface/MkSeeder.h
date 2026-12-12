@@ -99,6 +99,15 @@ namespace mkfit {
                          TrackVec &seeds,
                          int *n_hits_added = nullptr);
 
+  // The outlier removal (SeederConfig::refit_out_pt), after seeder_fill_pixels(): drops from each selected seed the hit
+  // whose removal lowers its chi2 most, by more than refit_out_chi2, and refits it, at most refit_out_n times. Returns
+  // the number of hits dropped; n_selected, if given, the seeds tested.
+  int seeder_drop_outliers(const SeederConfig &cfg,
+                           const SeedHitSource &src,
+                           const TrackerInfo &ti,
+                           TrackVec &seeds,
+                           int *n_selected = nullptr);
+
   // The state of each seed for a consumer that takes it to the beam line (SeederConfig::Fit::beamline_state, a test
   // for the phase-2 HLT): the inward fit over the seed's hits, from its state at the last hit with the covariance
   // times fit.bl_err_rescale, and its state at the first hit propagated without material onto the last hit's module
