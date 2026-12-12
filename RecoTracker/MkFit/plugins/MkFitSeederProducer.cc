@@ -169,6 +169,8 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
   const int nExt = mkfit::seeder_extend_seeds(seederConfig, src, trackerInfo, seeds, &nExtHits);
   int nFillHits = 0, nDup2 = 0, nMerged2 = 0;
   const int nFill = mkfit::seeder_fill_pixels(seederConfig, src, trackerInfo, cache.seeder->hits(), seeds, &nFillHits);
+  int nOutSel = 0;
+  const int nOut = mkfit::seeder_drop_outliers(seederConfig, src, trackerInfo, seeds, &nOutSel);
   if (seederConfig.pix_fill > 0 && seederConfig.pix_fill_dedup)
     nDup2 = mkfit::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged2);
   // a test for the phase-2 HLT, off by default: states that consumers can take to the beam line (SeederConfig::Fit)
@@ -179,7 +181,8 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
                                   << fitCounters.n_fail << " failed fits, " << fitCounters.n_neg_chi2
                                   << " with a negative chi2 increment, " << nDup << " duplicates removed, " << nMerged
                                   << " seeds merged, " << nExt << " seeds extended by " << nExtHits << " hits, "
-                                  << nFill << " filled with " << nFillHits << " pixel hits, " << nDup2
+                                  << nFill << " filled with " << nFillHits << " pixel hits, " << nOut
+                                  << " outlier hits dropped from " << nOutSel << " seeds tested, " << nDup2
                                   << " duplicates removed after the fill, " << nMerged2 << " merged, "
                                   << blCounters.n_fail << " failed beam-line states";
 
