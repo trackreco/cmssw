@@ -444,6 +444,77 @@ namespace mkfit {
       *counters = cnt;
   }
 
+  int seeder_drop_outliers(
+      const SeederConfig &cfg, const SeedHitSource &src, const TrackerInfo &ti, TrackVec &seeds, int *n_selected) {
+    if (n_selected)
+      *n_selected = 0;
+    if (cfg.refit_out_pt <= 0 || cfg.refit_out_n <= 0)
+      return 0;
+    // the seeds tested, selected once before the first pass
+    std::vector<int> active;
+    for (int i = 0; i < (int)seeds.size(); ++i) {
+      const Track &t = seeds[i];
+      const float ipt = std::abs(t.invpT());
+      if (t.nFoundHits() >= 5 && ipt > 0.f && 1.f / ipt >= cfg.refit_out_pt && t.chi2() > cfg.refit_out_chi2)
+        active.push_back(i);
+    }
+    if (n_selected)
+      *n_selected = active.size();
+    int n_dropped = 0;
+    for (int pass = 0; pass < cfg.refit_out_n && !active.empty(); ++pass) {
+      // the trial fits: each tested seed without each of its droppable hits, in the order of active
+      TrackVec trials;
+      std::vector<int> which, owner;
+      std::vector<std::vector<HitOnTrack>> trial_hits;
+      for (int i : active) {
+        const Track &t = seeds[i];
+        std::vector<HitOnTrack> h;
+        int npix = 0;
+        for (int k = 0; k < t.nTotalHits(); ++k)
+          if (t.getHitIdx(k) >= 0) {
+            h.push_back(t.getHitOnTrack(k));
+            npix += ti[h.back().layer].is_pixel();
+          }
+        for (int k = 0; k < (int)h.size(); ++k) {
+          if (ti[h[k].layer].is_pixel() && npix < 4)
+            continue;
+          std::vector<HitOnTrack> hk;
+          for (int m = 0; m < (int)h.size(); ++m)
+            if (m != k)
+              hk.push_back(h[m]);
+          which.push_back(trials.size());
+          trials.push_back(t);
+          owner.push_back(i);
+          trial_hits.push_back(std::move(hk));
+        }
+      }
+      seeder_refit_seeds(cfg.fit, src, ti, trials, which, trial_hits);
+      // per seed the trial with the largest chi2 drop above refit_out_chi2 (of equals, the first); a failed trial
+      // fit left the trial with the seed's own hits
+      std::vector<int> next;
+      size_t j = 0;
+      for (int i : active) {
+        int best = -1;
+        float best_drop = cfg.refit_out_chi2;
+        for (; j < owner.size() && owner[j] == i; ++j) {
+          if (trials[j].nFoundHits() != (int)trial_hits[j].size())
+            continue;
+          const float drop = seeds[i].chi2() - trials[j].chi2();
+          if (drop > best_drop)
+            best_drop = drop, best = j;
+        }
+        if (best < 0)
+          continue;
+        seeds[i] = trials[best];
+        ++n_dropped;
+        if (seeds[i].nFoundHits() >= 5)
+          next.push_back(i);
+      }
+      active.swap(next);
+    }
+    return n_dropped;
+  }
+
   void seeder_beamline_states(const SeederConfig::Fit &fit,
                               const SeedHitSource &src,
                               const TrackerInfo &ti,
