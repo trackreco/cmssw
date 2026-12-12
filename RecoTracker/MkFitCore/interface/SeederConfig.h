@@ -145,6 +145,16 @@ namespace mkfit {
     int pix_fill_ov = 0;
     int pix_fill_dedup = 0;
 
+    // The outlier removal after the fill (seeder_drop_outliers(), MkSeeder.h), as refit_out_* of MkSeederAlpaka. A
+    // seed with >= 5 hits, a pT of its state of at least refit_out_pt (GeV) and a chi2 above refit_out_chi2 is
+    // refitted without each of its droppable hits in turn (an outer-tracker hit, or a pixel hit when it has >= 4
+    // pixel hits). The hit whose removal lowers the chi2 most, by more than refit_out_chi2, is dropped and the seed
+    // takes that fit. Repeated while the seed has >= 5 hits, at most refit_out_n times. refit_out_pt 0: off. Added
+    // 2026-12-12: a file without these keys gets these defaults.
+    float refit_out_pt = 0;
+    float refit_out_chi2 = 25;
+    int refit_out_n = 2;
+
     // The seed fit (seeder_make_seeds(), MkSeeder.h): the state and covariance of a seed from its quad.
     // mode 1: the helix through the first, a middle and the last hit, at the first hit, with the prior
     //   prior_sigma (times prior_scale; sigma(1/pT) relative to the helix's own 1/pT), then the Kalman update
