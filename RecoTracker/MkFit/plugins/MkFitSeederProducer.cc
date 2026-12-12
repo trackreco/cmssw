@@ -167,14 +167,20 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
   const int nDup = mkfit::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged);
   int nExtHits = 0;
   const int nExt = mkfit::seeder_extend_seeds(seederConfig, src, trackerInfo, seeds, &nExtHits);
+  int nFillHits = 0, nDup2 = 0, nMerged2 = 0;
+  const int nFill = mkfit::seeder_fill_pixels(seederConfig, src, trackerInfo, cache.seeder->hits(), seeds, &nFillHits);
+  if (seederConfig.pix_fill > 0 && seederConfig.pix_fill_dedup)
+    nDup2 = mkfit::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged2);
   // a test for the phase-2 HLT, off by default: states that consumers can take to the beam line (SeederConfig::Fit)
   mkfit::SeedFitCounters blCounters;
   mkfit::seeder_beamline_states(seederConfig.fit, src, trackerInfo, seeds, &blCounters);
   LogDebug("MkFitSeederProducer") << counters.quads << " quads found, " << cache.quads.size() << " kept, "
                                   << seeds.size() << " seeds; " << fitCounters.n_bad_helix << " without a helix, "
-                                  << fitCounters.n_fail << " failed fits, " << nDup << " duplicates removed, " << nMerged << " seeds merged, " << nExt
-                                  << " seeds extended by " << nExtHits << " hits, " << blCounters.n_fail
-                                  << " failed beam-line states";
+                                  << fitCounters.n_fail << " failed fits, " << nDup << " duplicates removed, " << nMerged
+                                  << " seeds merged, " << nExt << " seeds extended by " << nExtHits << " hits, "
+                                  << nFill << " filled with " << nFillHits << " pixel hits, " << nDup2
+                                  << " duplicates removed after the fill, " << nMerged2 << " merged, "
+                                  << blCounters.n_fail << " failed beam-line states";
 
   if (seeds.size() > maxNSeeds_) {
     edm::LogError("TooManySeeds") << "Exceeded maximum number of seeds! maxNSeeds=" << maxNSeeds_
