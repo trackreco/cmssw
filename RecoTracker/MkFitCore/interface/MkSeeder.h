@@ -87,6 +87,16 @@ namespace mkfit {
                           TrackVec &seeds,
                           int *n_hits_added = nullptr);
 
+  // The pixel fill of the seeds (SeederConfig::pix_fill), after seeder_extend_seeds(): adds pixel hits along each
+  // seed's circle in place, fetched from eoh (the seeder's binned layers of this event, MkSeeder::hits()), and
+  // refits the seeds that gained hits. Returns the number of seeds filled; n_hits_added, if given, the hits.
+  int seeder_fill_pixels(const SeederConfig &cfg,
+                         const SeedHitSource &src,
+                         const TrackerInfo &ti,
+                         const SeedEventOfHits &eoh,
+                         TrackVec &seeds,
+                         int *n_hits_added = nullptr);
+
   // The state of each seed for a consumer that takes it to the beam line (SeederConfig::Fit::beamline_state, a test
   // for the phase-2 HLT): the inward fit over the seed's hits, from its state at the last hit with the covariance
   // times fit.bl_err_rescale, and its state at the first hit propagated without material onto the last hit's module
