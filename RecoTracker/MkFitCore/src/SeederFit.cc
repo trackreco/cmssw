@@ -170,7 +170,10 @@ namespace mkfit {
             // its normal; float rounding leaves that diagonal at about -1e-9 cm^2, which is not a failure
             for (int d = 0; d < 3; ++d)
               cnt.n_neg_pos += k == 3 && err_out(i, d, d) <= 0.f && err_out(i, d, d) >= -1e-6f;
-            failed[i] |= why != 0;
+            // a negative chi2 increment: the covariance it came from is no longer positive definite
+            if (chi2_k(i, 0, 0) < 0.f)
+              why |= 16;
+            failed[i] |= why;
             chi2[i] += chi2_k(i, 0, 0);
           }
           err_in = err_out;
@@ -179,7 +182,8 @@ namespace mkfit {
         for (int i = 0; i < N; ++i) {
           if (!ok[i])
             continue;
-          if (failed[i]) {
+          cnt.n_neg_chi2 += (failed[i] & 16) != 0;
+          if (fit.neg_chi2 ? failed[i] : failed[i] & ~16) {
             ok[i] = false;
             ++cnt.n_fail;
             continue;
@@ -378,7 +382,10 @@ namespace mkfit {
           // its normal; float rounding leaves that diagonal at about -1e-9 cm^2, which is not a failure
           for (int d = 0; d < 3; ++d)
             cnt.n_neg_pos += k == L[i].n - 1 && err_out(i, d, d) <= 0.f && err_out(i, d, d) >= -1e-6f;
-          failed[i] |= why != 0;
+          // a negative chi2 increment: the covariance it came from is no longer positive definite
+          if (chi2_k(i, 0, 0) < 0.f)
+            why |= 16;
+          failed[i] |= why;
           chi2[i] += chi2_k(i, 0, 0);
         }
         err_in = err_out;
@@ -387,7 +394,8 @@ namespace mkfit {
       for (int i = 0; i < N; ++i) {
         if (!ok[i])
           continue;
-        if (failed[i]) {
+        cnt.n_neg_chi2 += (failed[i] & 16) != 0;
+        if (fit.neg_chi2 ? failed[i] : failed[i] & ~16) {
           ok[i] = false;
           ++cnt.n_fail;
           continue;
@@ -512,9 +520,12 @@ namespace mkfit {
             err_in, par_in, chg, msErr, msPar, plNrm, plDir, plPnt, err_out, par_out, fail, chi2_k, NN, pf, true);
         for (int i = 0; i < N; ++i) {
           if (active[i]) {
-            bool bad = fail(i, 0, 0) != 0;
+            int bad = fail(i, 0, 0) != 0;
             for (int d = 0; d < 6; ++d)
               bad |= !isFinite(par_out(i, d, 0)) || !isFinite(err_out(i, d, d));
+            // a negative chi2 increment: the covariance it came from is no longer positive definite
+            if (chi2_k(i, 0, 0) < 0.f)
+              bad |= 16;
             failed[i] |= bad;
           } else {
             // a seed past its first hit keeps its state
@@ -548,7 +559,8 @@ namespace mkfit {
       for (int i = 0; i < N; ++i) {
         if (L[i].n < 2)
           continue;
-        bool bad = failed[i] || fail(i, 0, 0) != 0;
+        cnt.n_neg_chi2 += (failed[i] & 16) != 0;
+        bool bad = (fit.neg_chi2 ? failed[i] : failed[i] & ~16) || fail(i, 0, 0) != 0;
         for (int d = 0; d < 6; ++d)
           bad |= !isFinite(par_out(i, d, 0)) || !isFinite(err_out(i, d, d)) || (d >= 3 && !(err_out(i, d, d) > 0.f));
         if (bad) {
