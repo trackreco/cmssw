@@ -228,6 +228,8 @@ namespace mkfit {
     // the merged-cluster tag bits of each hit (SeedMergedTag, SeederConfig::Merged); empty when the tag is off or
     // the layer is not a pixel layer
     std::vector<unsigned char> m_mrg;
+    // the same in the order of the layer's hits as fill() took them (SeedLayerHits position k)
+    std::vector<unsigned char> m_mrg_src;
     SeedMergedTag m_mrg_cfg;
     // r and phi of each hit as the double-precision finders compute them from the float x, y: only
     // with m_with_double; without it the finders take the float r and phi

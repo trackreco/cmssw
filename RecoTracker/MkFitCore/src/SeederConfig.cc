@@ -47,7 +47,7 @@ namespace mkfit {
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::EtaWin, lo, hi, aphi, bphi, aq, bq)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Pattern, layers, win, bwin, sref, eta_win)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::ShapeWin, layer, bin_width, lo, hi)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Merged, tag, q_mpv, q, dsx, dsy, shape)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Merged, tag, q_mpv, q, dsx, dsy, shape, dedup)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Fit,
                                      mode,
                                      prior_sigma,
@@ -93,6 +93,8 @@ namespace mkfit {
                                         fk_ot2_sig,
                                         fk_ot2_gate),
                                        (dedup,
+                                        dedup_hpt,
+                                        dedup_hpt_pt,
                                         dup_sig,
                                         dup_shared,
                                         dup_dphi,
@@ -137,12 +139,12 @@ namespace mkfit {
           "dup_ns_sig",   "dup_ns_dphi",       "dup_ns_dz",   "dup_ns_merge",   "dup_inner",       "ext_ot",
           "ext_sig",      "ext_eta",           "ext_nlay",    "ext_any",        "pix_fill",        "pix_fill_w",
           "pix_fill_sig", "pix_fill_sig_disc", "pix_fill_ov", "pix_fill_dedup", "refit_out_pt",    "refit_out_chi2",
-          "refit_out_n"})
+          "refit_out_n",  "dedup_hpt",         "dedup_hpt_pt"})
       if (!j.contains(key))
         j[key] = defaults[key];
     if (!j.contains("mrg"))
       j["mrg"] = defaults["mrg"];
-    for (const char *key : {"tag", "q_mpv", "q", "dsx", "dsy", "shape"})
+    for (const char *key : {"tag", "q_mpv", "q", "dsx", "dsy", "shape", "dedup"})
       if (!j["mrg"].contains(key))
         j["mrg"][key] = defaults["mrg"][key];
     if (j.contains("fit"))
