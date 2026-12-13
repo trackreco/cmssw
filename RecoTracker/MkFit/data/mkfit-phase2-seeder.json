@@ -1437,7 +1437,7 @@
   0.0909
  ],
  "ot2_phimin": 0.00131,
- "dedup": 3,
+ "dedup": 2,
  "fit": {
   "mode": 1,
   "prior_sigma": [
@@ -1457,7 +1457,8 @@
    0.03,
    0.0015,
    0.0008
-  ]
+  ],
+  "neg_chi2": 1
  },
  "fk_ot1": 3,
  "fk_ot1_eta": 2.4,
@@ -1479,5 +1480,26 @@
  "ext_sig": 3,
  "ext_eta": 99,
  "ext_nlay": 2,
- "ext_any": 1
+ "ext_any": 1,
+ "pix_fill": 2,
+ "pix_fill_w": [
+  0.002,
+  0.004,
+  0.004,
+  0.006
+ ],
+ "pix_fill_sig": 3,
+ "pix_fill_sig_disc": 0,
+ "pix_fill_ov": 1,
+ "pix_fill_dedup": 0,
+ "refit_out_pt": 1.0,
+ "refit_out_chi2": 6.0,
+ "refit_out_n": 2,
+ "mrg": {
+  "tag": 1,
+  "shape": 1,
+  "dedup": 1
+ },
+ "dedup_hpt": 3,
+ "dedup_hpt_pt": 10.0
 }
