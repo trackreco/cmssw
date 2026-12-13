@@ -28,6 +28,7 @@ namespace mkfit {
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::EtaWin, lo, hi, aphi, bphi, aq, bq)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Pattern, layers, win, bwin, sref, eta_win)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::ShapeWin, layer, bin_width, lo, hi)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Merged, tag, q_mpv, q, dsx, dsy, shape)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Fit,
                                      mode,
                                      prior_sigma,
@@ -99,6 +100,7 @@ namespace mkfit {
                                      refit_out_pt,
                                      refit_out_chi2,
                                      refit_out_n,
+                                     mrg,
                                      fit)
 
   void SeederConfig::load(const std::string &json_file) {
@@ -119,6 +121,11 @@ namespace mkfit {
           "refit_out_n"})
       if (!j.contains(key))
         j[key] = defaults[key];
+    if (!j.contains("mrg"))
+      j["mrg"] = defaults["mrg"];
+    for (const char *key : {"tag", "q_mpv", "q", "dsx", "dsy", "shape"})
+      if (!j["mrg"].contains(key))
+        j["mrg"][key] = defaults["mrg"][key];
     if (j.contains("fit"))
       for (const char *key : {"beamline_state", "bl_err_rescale", "neg_chi2"})
         if (!j["fit"].contains(key))

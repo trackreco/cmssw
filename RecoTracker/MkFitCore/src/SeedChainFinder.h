@@ -368,13 +368,16 @@ namespace mkfit {
       std::vector<int> lo, hi;  // per |cot| bin
       bool ok() const { return !lo.empty(); }
       int bin(float acot) const { return std::min((int)(acot * inv_bw), (int)lo.size() - 1); }
-      int pass(int span, float acot) const {
+      // exempt: the hit passes the upper limit (SeederConfig::Merged::shape)
+      int pass(int span, float acot, int exempt = 0) const {
         const int b = bin(acot);
-        return (span >= lo[b]) & (span <= hi[b]);
+        return (span >= lo[b]) & ((span <= hi[b]) | exempt);
       }
     };
     ShapeTab shape_[4];
     bool fk_shape = false;
+    // a hit with merged-cluster tag bit 0 (SeedLayerOfHits::m_mrg) passes the shape band's upper limit
+    bool mrg_shape = false;
     // fk_ot2 > 0: a quad whose d is on OT1-P (layer 4) needs a hit on OT2-P (layer 6) for the helix through
     //   b, c, d: the best hit by the score of next_hit() within fk_ot2 x (a + b / pT) in phi and z. Quads
     //   whose helix does not reach OT2-P, or reaches it outside |z| < zmax - 2 cm, pass.

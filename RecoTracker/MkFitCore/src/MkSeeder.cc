@@ -63,6 +63,11 @@ namespace mkfit {
       for (int l : {4, 6})
         m_hits.add_layer(l, ti[l], 2.0);
     m_hits.set_with_double(false);  // the batched finder is float
+    // the merged-cluster tag of the pixel hits
+    SeedMergedTag mt;
+    mt.on = cfg.mrg.tag > 0;
+    mt.q_min = cfg.mrg.q * cfg.mrg.q_mpv, mt.dsx = cfg.mrg.dsx, mt.dsy = cfg.mrg.dsy;
+    m_hits.set_merged_tag(mt);
     // the envelopes and the gap map
     m_env = std::make_unique<SeedLayerEnvelopes>();
     m_env->setup(ti, have);
@@ -129,6 +134,7 @@ namespace mkfit {
       SeedChainFinder &B = *f;
       B.d_mode = cfg.d_mode;
       B.fk_score = cfg.fk_score, B.fk_shape = cfg.fk_shape, B.fk_ot2 = cfg.fk_ot2;
+      B.mrg_shape = cfg.mrg.tag > 0 && cfg.mrg.shape > 0;
       B.fk_score_fwd = cfg.fk_score_fwd, B.fk_cot_fwd = std::sinh(cfg.fk_eta_fwd);
       B.ot2_aphi = cfg.ot2_win[0], B.ot2_bphi = cfg.ot2_win[1], B.ot2_aq = cfg.ot2_win[2], B.ot2_bq = cfg.ot2_win[3];
       B.ot2_phimin = cfg.ot2_phimin;
