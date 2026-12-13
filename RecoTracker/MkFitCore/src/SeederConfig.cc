@@ -47,7 +47,7 @@ namespace mkfit {
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::EtaWin, lo, hi, aphi, bphi, aq, bq)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Pattern, layers, win, bwin, sref, eta_win)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::ShapeWin, layer, bin_width, lo, hi)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Merged, tag, q_mpv, q, dsx, dsy, shape, dedup)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Merged, tag, q_mpv, q, dsx, dsy, shape, dedup, share)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Fit,
                                      mode,
                                      prior_sigma,
@@ -144,7 +144,7 @@ namespace mkfit {
         j[key] = defaults[key];
     if (!j.contains("mrg"))
       j["mrg"] = defaults["mrg"];
-    for (const char *key : {"tag", "q_mpv", "q", "dsx", "dsy", "shape", "dedup"})
+    for (const char *key : {"tag", "q_mpv", "q", "dsx", "dsy", "shape", "dedup", "share"})
       if (!j["mrg"].contains(key))
         j["mrg"][key] = defaults["mrg"][key];
     if (j.contains("fit"))
