@@ -131,6 +131,16 @@ namespace mkfit {
                           const std::vector<std::vector<HitOnTrack>> &hits,
                           SeedFitCounters *counters = nullptr);
 
+  // The options of MkSeeder::clean() beyond min_shared. dedup_mrg (SeederConfig::Merged::dedup): the shared hits
+  // that are tagged as merged-cluster candidates count as one shared hit in total, with the tags of the last fill(),
+  // which must have taken the same hits; 0: off. hpt_shared > 0 (SeederConfig::dedup_hpt): two quads whose pTs, from
+  // the circle through their first, third and fourth hit, are both >= hpt_pt (GeV) need hpt_shared shared hits.
+  struct SeedCleanOptions {
+    int dedup_mrg = 0;
+    int hpt_shared = 0;
+    float hpt_pt = 10;
+  };
+
   class MkSeeder {
   public:
     MkSeeder();
@@ -174,14 +184,15 @@ namespace mkfit {
     // caller's order, which breaks ties: layers[i], quads[i] and scores[i] describe quad i, and
     // keep[i] is set to 0 for a dropped one, 1 otherwise. n_dropped, if given: per quad, how many
     // quads were dropped for sharing hits with it (each dropped quad is charged to the first kept
-    // quad found sharing enough hits).
+    // quad found sharing enough hits). opt: SeedCleanOptions.
     void clean(const std::vector<HitVec> &layer_hits,
                const std::vector<std::array<int, 4>> &layers,
                const std::vector<SeedQuad> &quads,
                const std::vector<float> &scores,
                int min_shared,
                std::vector<char> &keep,
-               std::vector<int> *n_dropped = nullptr);
+               std::vector<int> *n_dropped = nullptr,
+               const SeedCleanOptions &opt = {});
     // the same with the hits as fill() took them
     void clean(const SeedHitSource &src,
                const std::vector<std::array<int, 4>> &layers,
@@ -189,7 +200,8 @@ namespace mkfit {
                const std::vector<float> &scores,
                int min_shared,
                std::vector<char> &keep,
-               std::vector<int> *n_dropped = nullptr);
+               std::vector<int> *n_dropped = nullptr,
+               const SeedCleanOptions &opt = {});
 
   private:
     SeedEventOfHits m_hits;
@@ -215,6 +227,8 @@ namespace mkfit {
     radix_sort<unsigned int, unsigned int> m_cl_sort;
     std::vector<std::array<unsigned int, 4>> m_cl_gh;
     std::vector<unsigned int> m_cl_pos;  // the position within its layer of each external hit index (indexed input)
+    std::vector<unsigned char> m_cl_mrg;  // per global hit: 1 if it counts as a merged-cluster candidate (dedup_mrg)
+    std::vector<unsigned char> m_cl_hpt;  // per quad: 1 if its pT is >= hpt_pt (hpt_shared)
   };
 
 }  // namespace mkfit
