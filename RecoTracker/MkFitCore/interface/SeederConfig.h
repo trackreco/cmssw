@@ -155,6 +155,25 @@ namespace mkfit {
     float refit_out_chi2 = 25;
     int refit_out_n = 2;
 
+    // Merged-cluster candidates (JSON object "mrg"; the mrg_* keys of MkSeederAlpaka without the prefix), as
+    // SeedLayerOfHits::m_mrg: a pixel hit whose cluster has more charge per path length, or is longer, than one
+    // particle crossing the module on the line from the beam spot gives. Bit 0: the charge per path length
+    // (Hit::pixelChargePerCM() times the thickness over the path) at or above q x q_mpv; bit 1: the size along the
+    // module's x (Hit::spanRows()) minus the expected, thickness |l_x / l_z| / pitch_x with l the line in the
+    // module frame, at or above dsx; bit 2: the same along y (Hit::spanCols()) with dsy. A bit needs its input: the
+    // charge, or the pitch (ModuleShape, 0 in a geometry read from a file). Added 2026-12-12: a file without these
+    // keys gets these defaults.
+    struct Merged {
+      int tag = 0;              // 1: tag the pixel hits
+      float q_mpv = 8.1667e5f;  // the most probable charge per path length of one particle, e/cm
+      float q = 2.0f;
+      float dsx = 3.f;
+      float dsy = 4.f;
+      // 1: a hit with bit 0 passes the upper limit of the barrel cluster-length band (fk_shape, shape_win)
+      int shape = 0;
+    };
+    Merged mrg;
+
     // The seed fit (seeder_make_seeds(), MkSeeder.h): the state and covariance of a seed from its quad.
     // mode 1: the helix through the first, a middle and the last hit, at the first hit, with the prior
     //   prior_sigma (times prior_scale; sigma(1/pT) relative to the helix's own 1/pT), then the Kalman update
