@@ -24,6 +24,7 @@ namespace mkfit {
         m_qbar_hi_nom(m_qbar_hi),
         m_q_lo_nom(m_q_lo),
         m_q_hi_nom(m_q_hi),
+        m_li(&li),
         m_ax_phi(-Const::PI, Const::PI),
         m_ax_q((float)m_q_lo, (float)m_q_hi, nq(m_q_lo, m_q_hi, qbin)),
         m_binnor(m_ax_phi, m_ax_q, true, false) {}
@@ -100,9 +101,41 @@ namespace mkfit {
       m_qbar_lo = std::min(m_qbar_lo, u), m_qbar_hi = std::max(m_qbar_hi, u);
       m_q_lo = std::min(m_q_lo, v), m_q_hi = std::max(m_q_hi, v);
     }
+    seedmem::resize(m_mrg, m_mrg_cfg.on && m_li->is_pixel() ? m_n : 0);
+    for (unsigned int k = 0; k < m_mrg.size(); ++k)
+      m_mrg[k] = merged_tag(hits[m_orig[k]]);
     if (src.idx)
       for (unsigned int k = 0; k < m_n; ++k)
         m_orig[k] = src.idx[m_orig[k]];
+  }
+
+  // As mergedCandidate() of MkSeederAlpaka (MkSeederBinKernels.h), with the charge per cm of thickness of
+  // Hit::pixelChargePerCM() and the thickness and pitch of the module's ModuleShape. The line runs from the beam
+  // spot to the hit; l is its direction in the module frame. Path length / thickness = |l| / |l_z|, and the
+  // expected size along a = x, y is thickness |l_a / l_z| / pitch_a.
+  unsigned char SeedLayerOfHits::merged_tag(const Hit &h) const {
+    const ModuleInfo &mi = m_li->module_info(h.detIDinLayer());
+    const SVector3 yd = mi.calc_ydir();
+    const float d0 = h.x() - m_bs.x, d1 = h.y() - m_bs.y, d2 = h.z() - m_bs.z;
+    const float lx = mi.xdir[0] * d0 + mi.xdir[1] * d1 + mi.xdir[2] * d2;
+    const float ly = yd[0] * d0 + yd[1] * d1 + yd[2] * d2;
+    const float lz = mi.zdir[0] * d0 + mi.zdir[1] * d1 + mi.zdir[2] * d2;
+    const float dn = std::sqrt(d0 * d0 + d1 * d1 + d2 * d2);
+    if (!(std::abs(lz) > 1e-6f * dn))
+      return 0;
+    unsigned char tag = 0;
+    const float q = h.pixelChargePerCM();
+    if (q >= 0.f && q * std::abs(lz) >= m_mrg_cfg.q_min * dn)
+      tag |= 1;
+    if (mi.shapeid < m_li->n_shapes()) {
+      const ModuleShape &ms = m_li->module_shape(mi.shapeid);
+      const float t = 2.f * ms.dz;
+      if (t > 0.f && ms.pitch_x > 0.f && h.spanRows() - t * std::abs(lx / lz) / ms.pitch_x >= m_mrg_cfg.dsx)
+        tag |= 2;
+      if (t > 0.f && ms.pitch_y > 0.f && h.spanCols() - t * std::abs(ly / lz) / ms.pitch_y >= m_mrg_cfg.dsy)
+        tag |= 4;
+    }
+    return tag;
   }
 
   //==============================================================================
@@ -119,6 +152,11 @@ namespace mkfit {
   void SeedEventOfHits::set_with_double(bool wd) {
     for (auto &kv : m_layers)
       kv.second->m_with_double = wd;
+  }
+
+  void SeedEventOfHits::set_merged_tag(const SeedMergedTag &mt) {
+    for (auto &kv : m_layers)
+      kv.second->m_mrg_cfg = mt;
   }
 
   void SeedEventOfHits::fill(const SeedHitSource &src, const BeamSpot &bs) {

@@ -258,9 +258,12 @@ namespace mkfit {
       shp[i] = !(lead_only & bt[i]);
     }
     if (shA || shB) {
+      const unsigned char *mA = mrg_shape && !A->m_mrg.empty() ? A->m_mrg.data() : nullptr;
+      const unsigned char *mB = mrg_shape && !B->m_mrg.empty() ? B->m_mrg.data() : nullptr;
       for (int i = 0; i < m; ++i) {
         const float ac = std::abs(w_cot[i]);
-        const int ok = (!shA || shA->pass(A->m_span[bka[i]], ac)) & (!shB || shB->pass(B->m_span[bkb[i]], ac));
+        const int ok = (!shA || shA->pass(A->m_span[bka[i]], ac, mA && (mA[bka[i]] & 1))) &
+                       (!shB || shB->pass(B->m_span[bkb[i]], ac, mB && (mB[bkb[i]] & 1)));
         n_fk_shape += shp[i] & !ok;
         shp[i] &= ok;
       }
@@ -505,6 +508,8 @@ namespace mkfit {
       const float u0 = T->m_qbar_lo, u1 = T->m_qbar_hi;
       const ShapeTab *shT = shape_of(p);
       const int *hsp = T->m_span.data();
+      // the merged-cluster tags, when a tagged hit passes the shape band's upper limit
+      const unsigned char *hmg = mrg_shape && !T->m_mrg.empty() ? T->m_mrg.data() : nullptr;
 
       // -- stage c: the doublets queued at p
       auto &Qd = Q2_[p];
@@ -561,7 +566,7 @@ namespace mkfit {
                       if (fk_on) {
                         const float rq = dq * iqcw, rp = dph / wph;
                         sc = rq * rq + rp * rp;
-                        if (sc >= fks_c || hsp[i] < slo || hsp[i] > shi)
+                        if (sc >= fks_c || hsp[i] < slo || (hsp[i] > shi && !(hmg && (hmg[i] & 1))))
                           continue;
                       }
                       t_j.push_back(j), t_k.push_back(i), t_s.push_back(sc);
@@ -701,7 +706,7 @@ namespace mkfit {
               auto take = [&](unsigned int kd, float dq, float wq, float c2, float sn, float s2) {
                 const float rq = dq / wq, fk_d = rq * rq + c2 / sn;
                 if (fk_on) {
-                  if (fk_d >= fkd || hsp[kd] < slo || hsp[kd] > shi)
+                  if (fk_d >= fkd || hsp[kd] < slo || (hsp[kd] > shi && !(hmg && (hmg[kd] & 1))))
                     return;
                 }
                 if (lay_ot2 && Ch.order[p] == 4) {
