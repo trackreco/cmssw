@@ -52,7 +52,8 @@ namespace mkfit {
                               const TrackerInfo &ti,
                               TrackVec &seeds,
                               const std::vector<SeedQuality> &quality,
-                              int *n_merged) {
+                              int *n_merged,
+                              const SeedEventOfHits *eoh) {
     if (n_merged)
       *n_merged = 0;
     if (cfg.dup_sig <= 0 || seeds.empty())
@@ -123,12 +124,18 @@ namespace mkfit {
     const float ns_sig2 = ns_sig * ns_sig;
     const float ns_dphi = cfg.dup_ns_dphi > 0 ? cfg.dup_ns_dphi : cfg.dup_dphi;
     const float ns_dz = cfg.dup_ns_dz > 0 ? cfg.dup_ns_dz : cfg.dup_dz;
+    // mrg.share: a strong merged-cluster candidate (tag bit 0 and bit 1 or 2) does not link two seeds
+    const bool no_share = cfg.mrg.tag > 0 && cfg.mrg.share > 0 && eoh;
+    auto strong = [&](const HitOnTrack &h) {
+      const unsigned char t = eoh->merged_tag(h.layer, h.index);
+      return (t & 1) && (t & 6);
+    };
     for (int i : order) {
       const Track &t = seeds[i];
       cand.clear();
       for (int k = 0; k < t.nTotalHits(); ++k) {
         const HitOnTrack h = t.getHitOnTrack(k);
-        if (h.index < 0)
+        if (h.index < 0 || (no_share && strong(h)))
           continue;
         auto it = kept_by_hit.find(key(h));
         if (it != kept_by_hit.end())

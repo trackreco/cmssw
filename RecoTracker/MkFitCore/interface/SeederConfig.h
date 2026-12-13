@@ -179,6 +179,9 @@ namespace mkfit {
       // the quads' cleaning (dedup): the shared hits of two quads that are tagged count as one shared hit in total;
       // 1: a hit with any bit, 2: a hit with bit 0 and bit 1 or 2 (MkSeederAlpaka's dedup_mrg); 0: off
       int dedup = 0;
+      // 1: in the duplicate cleaning of the seeds (dup_*), a hit with bit 0 and bit 1 or 2 is not a shared hit
+      // (MkSeederAlpaka's mrg_share)
+      int share = 0;
     };
     Merged mrg;
 
