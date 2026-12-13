@@ -102,8 +102,9 @@ namespace mkfit {
       m_q_lo = std::min(m_q_lo, v), m_q_hi = std::max(m_q_hi, v);
     }
     seedmem::resize(m_mrg, m_mrg_cfg.on && m_li->is_pixel() ? m_n : 0);
+    seedmem::resize(m_mrg_src, m_mrg.size());
     for (unsigned int k = 0; k < m_mrg.size(); ++k)
-      m_mrg[k] = merged_tag(hits[m_orig[k]]);
+      m_mrg_src[m_orig[k]] = m_mrg[k] = merged_tag(hits[m_orig[k]]);
     if (src.idx)
       for (unsigned int k = 0; k < m_n; ++k)
         m_orig[k] = src.idx[m_orig[k]];
