@@ -115,6 +115,15 @@ namespace mkfit {
     return s;
   }
 
+  // The merged-cluster tag of the pixel hits (SeederConfig::Merged): the cuts, set with
+  // SeedEventOfHits::set_merged_tag().
+  struct SeedMergedTag {
+    bool on = false;
+    float q_min = 0;  // the charge per path length at or above, e/cm: bit 0
+    float dsx = 3.f;  // the size along the module's x minus the expected at or above: bit 1
+    float dsy = 4.f;  // the same along y: bit 2
+  };
+
   //==============================================================================
   // SeedLayerOfHits
   //==============================================================================
@@ -216,6 +225,10 @@ namespace mkfit {
     std::vector<unsigned int> m_orig;
     // the cluster's length in columns (Hit::spanCols()): along z in the barrel pixels
     std::vector<int> m_span;
+    // the merged-cluster tag bits of each hit (SeedMergedTag, SeederConfig::Merged); empty when the tag is off or
+    // the layer is not a pixel layer
+    std::vector<unsigned char> m_mrg;
+    SeedMergedTag m_mrg_cfg;
     // r and phi of each hit as the double-precision finders compute them from the float x, y: only
     // with m_with_double; without it the finders take the float r and phi
     std::vector<double> m_pr, m_pphi;
@@ -225,6 +238,10 @@ namespace mkfit {
 
   private:
     static unsigned int nq(double lo, double hi, double bin);
+    // the tag bits of hit h on the line from the beam spot (SeederConfig::Merged)
+    unsigned char merged_tag(const Hit &h) const;
+
+    const LayerInfo *m_li = nullptr;
 
     AxPhi m_ax_phi;
     AxQ m_ax_q;
@@ -255,6 +272,7 @@ namespace mkfit {
     const std::map<int, const SeedLayerOfHits *> &layer_map() const { return m_map; }
 
     void set_with_double(bool wd);
+    void set_merged_tag(const SeedMergedTag &mt);
     // layer_hits: the event's HitVecs, indexed by mkFit layer id
     void fill(const SeedHitSource &src, const BeamSpot &bs);
     void fill(const std::vector<HitVec> &layer_hits, const BeamSpot &bs) { fill(seed_hit_source(layer_hits), bs); }
