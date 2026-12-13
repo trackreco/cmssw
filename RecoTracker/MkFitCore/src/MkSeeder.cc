@@ -179,8 +179,12 @@ namespace mkfit {
       ll[i] = cq[order[i]].first, qq[i] = cq[order[i]].second, ss[i] = sc[order[i]];
     std::vector<char> keep(cq.size(), 1);
     std::vector<int> amb(cq.size(), 0);
-    if (m_cfg.dedup > 0)
-      clean(src, ll, qq, ss, m_cfg.dedup, keep, &amb);
+    if (m_cfg.dedup > 0) {
+      SeedCleanOptions co;
+      co.dedup_mrg = m_cfg.mrg.tag > 0 ? m_cfg.mrg.dedup : 0;
+      co.hpt_shared = m_cfg.dedup_hpt, co.hpt_pt = m_cfg.dedup_hpt_pt;
+      clean(src, ll, qq, ss, m_cfg.dedup, keep, &amb, co);
+    }
     for (size_t i = 0; i < cq.size(); ++i)
       if (keep[i])
         out.push_back({ll[i], qq[i], ss[i], fk[order[i]], amb[i]});
@@ -203,8 +207,9 @@ namespace mkfit {
                        const std::vector<float> &scores,
                        int min_shared,
                        std::vector<char> &keep,
-                       std::vector<int> *n_dropped) {
-    clean(seed_hit_source(layer_hits), layers, quads, scores, min_shared, keep, n_dropped);
+                       std::vector<int> *n_dropped,
+                       const SeedCleanOptions &opt) {
+    clean(seed_hit_source(layer_hits), layers, quads, scores, min_shared, keep, n_dropped, opt);
   }
 
   void MkSeeder::clean(const SeedHitSource &src,
@@ -213,8 +218,10 @@ namespace mkfit {
                        const std::vector<float> &scores,
                        int min_shared,
                        std::vector<char> &keep,
-                       std::vector<int> *n_dropped) {
+                       std::vector<int> *n_dropped,
+                       const SeedCleanOptions &opt) {
     const int nc = quads.size();
+    const int dedup_mrg = opt.dedup_mrg;
     keep.assign(nc, 1);
     if (n_dropped)
       n_dropped->assign(nc, 0);
@@ -275,14 +282,49 @@ namespace mkfit {
         gh[i][k] = off[ll[k]] + (pos_of[ll[k]] ? pos_of[ll[k]][quads[i][k]] : quads[i][k]);
       std::sort(gh[i].begin(), gh[i].end());
     }
+    // dedup_mrg: per global hit, whether it counts as a merged-cluster candidate (the tags of the last fill())
+    std::vector<unsigned char> &mrg = m_cl_mrg;
+    if (dedup_mrg > 0) {
+      seedmem::resize(mrg, off[nl]);
+      for (int l = 0; l < nl; ++l) {
+        const SeedLayerOfHits *L = m_hits.layer(l);
+        const bool tagged = L && L->m_mrg_src.size() == src[l].n;
+        for (unsigned int k = 0; k < src[l].n; ++k) {
+          const unsigned char t = tagged ? L->m_mrg_src[k] : 0;
+          mrg[off[l] + k] = dedup_mrg == 2 ? (t & 1) && (t & 6) : t != 0;
+        }
+      }
+    }
     std::vector<CleanHL> &hl = m_cl_hl;
     if (hl.size() < off[nl])
       seedmem::resize(hl, off[nl]);
     std::vector<std::pair<int, int>> &link = m_cl_link;
     link.clear();
+    // hpt_shared: per quad, whether its pT (the circle through hits 0, 2, 3 in the transverse plane,
+    // R = |a| |b| |c| / (2 |a x b|)) is >= hpt_pt
+    std::vector<unsigned char> &hpt = m_cl_hpt;
+    if (opt.hpt_shared > 0) {
+      seedmem::resize(hpt, nc);
+      const float r_min = opt.hpt_pt / (Const::sol_over_100 * Config::Bfield);  // cm
+      for (int i = 0; i < nc; ++i) {
+        float x[3], y[3];
+        for (int j = 0; j < 3; ++j) {
+          const int k = j == 0 ? 0 : j + 1;
+          const Hit &h = (*src[layers[i][k]].hits)[quads[i][k]];
+          x[j] = h.x(), y[j] = h.y();
+        }
+        const float ax = x[1] - x[0], ay = y[1] - y[0], bx = x[2] - x[0], by = y[2] - y[0];
+        const float cx = x[2] - x[1], cy = y[2] - y[1];
+        const float cr = std::abs(ax * by - ay * bx);
+        const float abc = std::sqrt((ax * ax + ay * ay) * (bx * bx + by * by) * (cx * cx + cy * cy));
+        hpt[i] = abc >= 2 * r_min * cr;
+      }
+    }
     // a kept quad sharing >= N of the 4 hits holds at least one of any 5 - N of them: walk the
-    // 5 - N shortest lists only, and count the shared hits of each quad found there directly
-    const int nwalk = std::clamp(5 - min_shared, 1, 4);
+    // 5 - N shortest lists only, and count the shared hits of each quad found there directly; N is the
+    // lower of the two thresholds with hpt_shared
+    const int n_lo = opt.hpt_shared > 0 ? std::min(min_shared, opt.hpt_shared) : min_shared;
+    const int nwalk = std::clamp(5 - n_lo, 1, 4);
     for (int ik = 0; ik < nc; ++ik) {
       // the order is by score, so every access below is random: prefetch the hit lists 8 quads ahead
       // and their hit indices 16 ahead (the loop is latency-bound, ~135 ns per quad without)
@@ -293,6 +335,11 @@ namespace mkfit {
           __builtin_prefetch(&hl[gk]);
       const int i = rank[ik];
       const auto &g = gh[i];
+      // which of the quad's hits are merged-cluster candidates (dedup_mrg)
+      int mg[4] = {0, 0, 0, 0};
+      if (dedup_mrg > 0)
+        for (int a = 0; a < 4; ++a)
+          mg[a] = mrg[g[a]];
       // the positions by list length: rank each (ties by position), no branches
       const int ln[4] = {hl[g[0]].len, hl[g[1]].len, hl[g[2]].len, hl[g[3]].len};
       int pos[4];
@@ -306,12 +353,17 @@ namespace mkfit {
       for (int w = 0; w < nwalk && !drop; ++w)
         for (int e = hl[g[pos[w]]].head; e >= 0; e = link[e].second) {
           const auto &h = gh[link[e].first];
-          // shared hits: all 16 pairs, no branches (the hits of one quad are distinct)
-          int ns = 0;
+          // shared hits: all 16 pairs, no branches (the hits of one quad are distinct); the shared
+          // merged-cluster candidates count as one in total (dedup_mrg; nm is 0 without it)
+          int ns = 0, nm = 0;
           for (int a = 0; a < 4; ++a)
-            for (int b = 0; b < 4; ++b)
-              ns += g[a] == h[b];
-          if (ns >= min_shared) {
+            for (int b = 0; b < 4; ++b) {
+              const int eq = g[a] == h[b];
+              ns += eq, nm += eq & mg[a];
+            }
+          ns -= nm > 1 ? nm - 1 : 0;
+          const int thr = opt.hpt_shared > 0 && hpt[i] && hpt[link[e].first] ? opt.hpt_shared : min_shared;
+          if (ns >= thr) {
             drop = true;
             if (n_dropped)
               ++(*n_dropped)[link[e].first];

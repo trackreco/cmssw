@@ -84,6 +84,11 @@ namespace mkfit {
 
     // the cleaning: drop a quad sharing >= dedup hits with a better kept one; 0: off
     int dedup = 0;
+    // dedup_hpt > 0: two quads whose pTs (the circle through their first, third and fourth hit) are both >=
+    // dedup_hpt_pt (GeV) need dedup_hpt shared hits for the worse to be dropped (MkSeederAlpaka's dedup_hpt). Added
+    // 2026-12-12: a file without these keys gets these defaults.
+    int dedup_hpt = 0;
+    float dedup_hpt_pt = 10;
 
     // The duplicate cleaning of the fitted seeds (seeder_clean_duplicates(), MkSeeder.h), after the fit. A seed
     // is dropped when a better kept seed shares >= dup_shared hits with it and its helix is compatible: q/pT and
@@ -171,6 +176,9 @@ namespace mkfit {
       float dsy = 4.f;
       // 1: a hit with bit 0 passes the upper limit of the barrel cluster-length band (fk_shape, shape_win)
       int shape = 0;
+      // the quads' cleaning (dedup): the shared hits of two quads that are tagged count as one shared hit in total;
+      // 1: a hit with any bit, 2: a hit with bit 0 and bit 1 or 2 (MkSeederAlpaka's dedup_mrg); 0: off
+      int dedup = 0;
     };
     Merged mrg;
 
