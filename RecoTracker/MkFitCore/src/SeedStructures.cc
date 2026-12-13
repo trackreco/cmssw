@@ -108,6 +108,17 @@ namespace mkfit {
     if (src.idx)
       for (unsigned int k = 0; k < m_n; ++k)
         m_orig[k] = src.idx[m_orig[k]];
+    m_mrg_by_index.clear();
+    for (unsigned int k = 0; k < m_mrg.size(); ++k)
+      if (m_mrg[k])
+        m_mrg_by_index.push_back({m_orig[k], m_mrg[k]});
+    std::sort(m_mrg_by_index.begin(), m_mrg_by_index.end());
+  }
+
+  unsigned char SeedLayerOfHits::merged_tag_of(unsigned int index) const {
+    auto it = std::lower_bound(
+        m_mrg_by_index.begin(), m_mrg_by_index.end(), std::pair<unsigned int, unsigned char>(index, 0));
+    return it != m_mrg_by_index.end() && it->first == index ? it->second : 0;
   }
 
   // As mergedCandidate() of MkSeederAlpaka (MkSeederBinKernels.h), with the charge per cm of thickness of
