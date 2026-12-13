@@ -164,15 +164,16 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
   mkfit::SeedFitCounters fitCounters;
   mkfit::seeder_make_seeds(seederConfig.fit, cache.quads, src, trackerInfo, algo_, seeds, &qualityByQuad, &fitCounters);
   int nMerged = 0;
-  const int nDup = mkfit::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged);
+  const mkfit::SeedEventOfHits& eoh = cache.seeder->hits();
+  const int nDup = mkfit::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged, &eoh);
   int nExtHits = 0;
   const int nExt = mkfit::seeder_extend_seeds(seederConfig, src, trackerInfo, seeds, &nExtHits);
   int nFillHits = 0, nDup2 = 0, nMerged2 = 0;
-  const int nFill = mkfit::seeder_fill_pixels(seederConfig, src, trackerInfo, cache.seeder->hits(), seeds, &nFillHits);
+  const int nFill = mkfit::seeder_fill_pixels(seederConfig, src, trackerInfo, eoh, seeds, &nFillHits);
   int nOutSel = 0;
   const int nOut = mkfit::seeder_drop_outliers(seederConfig, src, trackerInfo, seeds, &nOutSel);
   if (seederConfig.pix_fill > 0 && seederConfig.pix_fill_dedup)
-    nDup2 = mkfit::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged2);
+    nDup2 = mkfit::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged2, &eoh);
   // a test for the phase-2 HLT, off by default: states that consumers can take to the beam line (SeederConfig::Fit)
   mkfit::SeedFitCounters blCounters;
   mkfit::seeder_beamline_states(seederConfig.fit, src, trackerInfo, seeds, &blCounters);

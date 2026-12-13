@@ -74,12 +74,15 @@ namespace mkfit {
   // from the origin, and the kept seed is
   // refitted with them (seeder_refit_seeds); a failed refit leaves it as it was.
   // dup_inner: the helices come from the seeds' inward fits, at their first hits.
+  // mrg.share (with eoh, the seeder's binned layers of this event, MkSeeder::hits(), for the merged-cluster tags): a
+  // hit with tag bit 0 and bit 1 or 2 is not a shared hit.
   int seeder_clean_duplicates(const SeederConfig &cfg,
                               const SeedHitSource &src,
                               const TrackerInfo &ti,
                               TrackVec &seeds,
                               const std::vector<SeedQuality> &quality,
-                              int *n_merged = nullptr);
+                              int *n_merged = nullptr,
+                              const SeedEventOfHits *eoh = nullptr);
 
   // The outward extension of barrel seeds into OT1-P, OT2-P and OT3-P (SeederConfig::ext_ot): adds the hits in
   // place and refits the extended seeds. Returns the number of seeds extended; n_hits_added, if given, the hits.
