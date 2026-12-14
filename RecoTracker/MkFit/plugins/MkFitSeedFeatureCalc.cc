@@ -343,12 +343,12 @@ namespace mkfitseedclf {
   }
 
   const char* const kModelFeatureNames[kNModelFeatures] = {
-      "pt",          "eta",         "pt_err_rel",   "cot_err",      "eta_err",     "phi_err",     "dxy",
-      "dxy_err",     "dz",          "dz_err",       "nhits",        "npix",        "npxb",        "npxf",
-      "not",         "notb",        "note",         "nlay",         "first_r",     "first_z",     "last_r",
-      "last_z",      "circ_res_max", "circ_res_rms", "rz_res_max",  "rz_res_rms",  "pt_ratio",    "pix_dsx_min",
-      "pix_dsx_max", "pix_dsy_min", "pix_dsy_max",  "pix_q_min",    "pix_q_max",   "ot_size_max", "nshare1",
-      "nshare2",     "share_max",   "mk_chi2",      "mk_fake",      "mk_clean",    "mk_namb"};
+      "pt",          "eta",          "pt_err_rel",   "cot_err",    "eta_err",    "phi_err",     "dxy",
+      "dxy_err",     "dz",           "dz_err",       "nhits",      "npix",       "npxb",        "npxf",
+      "not",         "notb",         "note",         "nlay",       "first_r",    "first_z",     "last_r",
+      "last_z",      "circ_res_max", "circ_res_rms", "rz_res_max", "rz_res_rms", "pt_ratio",    "pix_dsx_min",
+      "pix_dsx_max", "pix_dsy_min",  "pix_dsy_max",  "pix_q_min",  "pix_q_max",  "ot_size_max", "nshare1",
+      "nshare2",     "share_max",    "mk_chi2",      "mk_fake",    "mk_clean",   "mk_namb"};
 
   // As the training script's X(): each branch value cast to float32, eta replaced by |eta|.
   void modelInputs(const SeedFeatures& f, float* x) {

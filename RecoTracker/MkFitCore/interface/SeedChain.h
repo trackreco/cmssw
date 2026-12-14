@@ -50,9 +50,9 @@ namespace mkfit {
   //==============================================================================
 
   struct SeedingParams {
-    float pt_min = 0.9f;    // GeV
-    float d0_max = 0.1f;    // cm
-    float zv = 25.0f;       // cm, |z0 - z_beamspot| of the a-b line
+    float pt_min = 0.9f;  // GeV
+    float d0_max = 0.1f;  // cm
+    float zv = 25.0f;     // cm, |z0 - z_beamspot| of the a-b line
     // cm, the centre in z of the beam region from which the start pairs and the start cot ranges are derived at
     // setup; per event, stage b takes z_beamspot from the event's beam spot (SeedLayerOfHits::m_bs)
     float bs_z = 0.0f;

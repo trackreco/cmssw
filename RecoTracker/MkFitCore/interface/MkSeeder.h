@@ -229,7 +229,7 @@ namespace mkfit {
     std::vector<unsigned int> m_cl_key, m_cl_rank;
     radix_sort<unsigned int, unsigned int> m_cl_sort;
     std::vector<std::array<unsigned int, 4>> m_cl_gh;
-    std::vector<unsigned int> m_cl_pos;  // the position within its layer of each external hit index (indexed input)
+    std::vector<unsigned int> m_cl_pos;   // the position within its layer of each external hit index (indexed input)
     std::vector<unsigned char> m_cl_mrg;  // per global hit: 1 if it counts as a merged-cluster candidate (dedup_mrg)
     std::vector<unsigned char> m_cl_hpt;  // per quad: 1 if its pT is >= hpt_pt (hpt_shared)
   };

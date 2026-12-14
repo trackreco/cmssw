@@ -87,13 +87,14 @@ void MkFitTrajectorySeedConverter::fillDescriptions(edm::ConfigurationDescriptio
   desc.add("mkFitStripHits", edm::InputTag{"mkFitSiPhase2Hits"})
       ->setComment("The outer-tracker hits' TrackingRecHits by cluster index (MkFitClusterIndexToHit)");
   desc.add("mkFitSeedsBeamline", edm::InputTag{})
-      ->setComment("If set: the same mkFit seeds, in the same order, with the state for consumers at the beam line "
-                   "(MkFitSeederProducer 'beamline'); then also put out their TrajectorySeeds ('beamline'), one to one "
-                   "with the main ones. A seed whose state fails to convert in either is dropped from both. Their "
-                   "state is on the first hit's module (MkFitSeederProducer): it is carried onto the last hit's module "
-                   "in a uniform field equal to the field's z component where it crosses that module, the field in "
-                   "which a consumer takes it from there back to the beam line (TrackFromSeedProducer), so that the "
-                   "two steps close.");
+      ->setComment(
+          "If set: the same mkFit seeds, in the same order, with the state for consumers at the beam line "
+          "(MkFitSeederProducer 'beamline'); then also put out their TrajectorySeeds ('beamline'), one to one "
+          "with the main ones. A seed whose state fails to convert in either is dropped from both. Their "
+          "state is on the first hit's module (MkFitSeederProducer): it is carried onto the last hit's module "
+          "in a uniform field equal to the field's z component where it crosses that module, the field in "
+          "which a consumer takes it from there back to the beam line (TrackFromSeedProducer), so that the "
+          "two steps close.");
   desc.add("propagatorAlong", edm::ESInputTag{"", "PropagatorWithMaterial"});
   desc.add("propagatorOpposite", edm::ESInputTag{"", "PropagatorWithMaterialOpposite"});
   descriptions.addWithDefaultLabel(desc);
@@ -212,9 +213,10 @@ void MkFitTrajectorySeedConverter::produce(edm::StreamID, edm::Event& iEvent, co
     }
 
     if (doBeamline)
-      outBeamline.emplace_back(trajectoryStateTransform::persistentState(tsosBeamline, lastDet->geographicalId().rawId()),
-                               edm::OwnVector<TrackingRecHit>(recHits),
-                               alongMomentum);
+      outBeamline.emplace_back(
+          trajectoryStateTransform::persistentState(tsosBeamline, lastDet->geographicalId().rawId()),
+          edm::OwnVector<TrackingRecHit>(recHits),
+          alongMomentum);
     out.emplace_back(trajectoryStateTransform::persistentState(tsos, lastDet->geographicalId().rawId()),
                      std::move(recHits),
                      alongMomentum);
