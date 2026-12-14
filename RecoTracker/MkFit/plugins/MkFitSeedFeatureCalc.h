@@ -2,9 +2,9 @@
 #define RecoTracker_MkFit_plugins_MkFitSeedFeatureCalc_h
 
 // SeedFeatureCalc: the per-seed features of a TrajectorySeed collection, the inputs of the seed classifier
-// (MkFitSeedClassifier).
+// (MkFitPixieSeedClassifier).
 //
-// - The state: the seed's starting state (at its last hit for the mkFit seeder, MkFitTrajectorySeedConverter)
+// - The state: the seed's starting state (at its last hit for pixie, MkFitTrajectorySeedConverter)
 //   propagated to the point of closest approach to the beam line without material (TSCBLBuilderNoMaterial), as
 //   a reco::Track; when that fails (pca_ok = 0) the state at its own position, whose dxy and dz are then the
 //   reco::Track's linear extrapolation and are only roughly right.
@@ -14,7 +14,7 @@
 //   middle of the radial span, and the last hit; each hit's distance from the circle, and in (s, z), s the arc
 //   length from the first hit, its distance from the line through the first and the last hit.
 // - Hit sharing: how many other seeds of the collection share one, or two or more, hits with this one.
-// - Optionally (a MkFitSeedWrapper given) the mkFit seeder's own quantities: the seed fit's chi2 and the SeedQuality
+// - Optionally (a MkFitSeedWrapper given) pixie's own quantities: the seed fit's chi2 and the SeedQuality
 //   (fake score, cleaning score, quads dropped as ambiguous), from the MkFitSeedWrapper that
 //   MkFitTrajectorySeedConverter puts out next to the TrajectorySeeds, one to one. Not persistent, so a module using
 //   them runs in the job that makes the seeds.
@@ -59,7 +59,7 @@ namespace mkfitseedclf {
     int ot_size_max;
     // sharing
     int nshare1, nshare2, share_max;
-    // mkFit seeder
+    // pixie
     int mk_ok, mk_namb;
     float mk_chi2, mk_fake, mk_clean;
     // per hit

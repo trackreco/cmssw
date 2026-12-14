@@ -1,7 +1,7 @@
 import FWCore.ParameterSet.Config as cms
 
-# The mkFit seeder's seeds that pass the seed classifier, for hltInputLST (phase2Pixie)
-hltPixieSeedsClassified = cms.EDProducer("MkFitSeedClassifier",
+# pixie's seeds that pass the seed classifier, for hltInputLST (phase2Pixie)
+hltPixieSeedsClassified = cms.EDProducer("MkFitPixieSeedClassifier",
     seeds = cms.InputTag("hltPixieSeeds"),
     mkFitSeeds = cms.InputTag("hltPixieSeeds"),
     beamlineSeeds = cms.InputTag("hltPixieSeeds", "beamline"),

@@ -1,7 +1,7 @@
-// The seed fit of the mkFit seeder's quads (seeder_make_seeds(), MkSeeder.h). Moved from the standalone
+// The seed fit of pixie's quads (make_seeds(), Pixie.h). Moved from the standalone
 // Shell::MakeSeederSeeds() so that CMSSW makes the same seeds.
 
-#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
+#include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/Config.h"
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"
 #include "RecoTracker/MkFitCore/interface/cms_common_macros.h"
@@ -112,14 +112,14 @@ namespace mkfit::pixie {
     }
   }  // namespace
 
-  void seeder_make_seeds(const SeederConfig::Fit &fit,
-                         const std::vector<SeederQuad> &Q,
-                         const SeedHitSource &src,
-                         const TrackerInfo &ti,
-                         int track_algo,
-                         TrackVec &out,
-                         std::vector<SeedQuality> *quality,
-                         SeedFitCounters *counters) {
+  void make_seeds(const PixieConfig::Fit &fit,
+                  const std::vector<Quad> &Q,
+                  const SeedHitSource &src,
+                  const TrackerInfo &ti,
+                  int track_algo,
+                  TrackVec &out,
+                  std::vector<SeedQuality> *quality,
+                  SeedFitCounters *counters) {
     out.clear();
     out.reserve(Q.size());
     if (quality) {
@@ -129,14 +129,14 @@ namespace mkfit::pixie {
     }
     SeedFitCounters cnt;
     const PropagationFlags &pf = ti.prop_config().backward_fit_pflags;
-    auto hit_of = [&](const SeederQuad &q, int k) -> const Hit & { return (*src[q.layers[k]].hits)[q.hits[k]]; };
+    auto hit_of = [&](const Quad &q, int k) -> const Hit & { return (*src[q.layers[k]].hits)[q.hits[k]]; };
 
     for (int b0 = 0; b0 < (int)Q.size(); b0 += NN) {
       const int N = std::min(NN, (int)Q.size() - b0);
       TrackState ts[NN];
       bool ok[NN];
       for (int i = 0; i < N; ++i) {
-        const SeederQuad &q = Q[b0 + i];
+        const Quad &q = Q[b0 + i];
         const Hit *H[4];
         for (int k = 0; k < 4; ++k)
           H[k] = &hit_of(q, k);
@@ -187,7 +187,7 @@ namespace mkfit::pixie {
         for (int k = fit.pos_from_hit0 ? 1 : 0; k < 4; ++k) {
           for (int i = 0; i < NN; ++i) {
             const int j = (i < N && ok[i]) ? i : i_good;
-            const SeederQuad &q = Q[b0 + j];
+            const Quad &q = Q[b0 + j];
             const LayerInfo &li = ti[q.layers[k]];
             const Hit &h = hit_of(q, k);
             const ModuleInfo &mi = li.module_info(h.detIDinLayer());
@@ -240,7 +240,7 @@ namespace mkfit::pixie {
       for (int i = 0; i < N; ++i) {
         if (!ok[i])
           continue;
-        const SeederQuad &q = Q[b0 + i];
+        const Quad &q = Q[b0 + i];
         Track seed(ts[i], chi2[i], b0 + i, 0, nullptr);
         for (int k = 0; k < 4; ++k)
           seed.addHitIdx(q.hits[k], q.layers[k], 0.f);
@@ -252,7 +252,7 @@ namespace mkfit::pixie {
       *counters = cnt;
   }
 
-  // The fit of seeds with any number of hits (seeder_refit_seeds()). The same fit as seeder_make_seeds() above, written
+  // The fit of seeds with any number of hits (refit_seeds()). The same fit as make_seeds() above, written
   // for n hits; kept apart so that the quads' fit stays bit-identical (the build is -Ofast).
   namespace {
     // The circle through three points in the transverse plane and the line in (arc length, z) through
@@ -312,9 +312,9 @@ namespace mkfit::pixie {
       int idx[kMaxSeedHits];
     };
 
-    // The fit of up to NN seeds (SeederConfig::Fit): ts, ok and chi2 per lane i < N. Lanes whose seed has fewer hits
+    // The fit of up to NN seeds (PixieConfig::Fit): ts, ok and chi2 per lane i < N. Lanes whose seed has fewer hits
     // than the longest one keep their state once their hits are used.
-    void fit_block(const SeederConfig::Fit &fit,
+    void fit_block(const PixieConfig::Fit &fit,
                    const SeedHits *L,
                    int N,
                    const SeedHitSource &src,
@@ -451,13 +451,13 @@ namespace mkfit::pixie {
     }
   }  // namespace
 
-  void seeder_refit_seeds(const SeederConfig::Fit &fit,
-                          const SeedHitSource &src,
-                          const TrackerInfo &ti,
-                          TrackVec &seeds,
-                          const std::vector<int> &which,
-                          const std::vector<std::vector<HitOnTrack>> &hits,
-                          SeedFitCounters *counters) {
+  void refit_seeds(const PixieConfig::Fit &fit,
+                   const SeedHitSource &src,
+                   const TrackerInfo &ti,
+                   TrackVec &seeds,
+                   const std::vector<int> &which,
+                   const std::vector<std::vector<HitOnTrack>> &hits,
+                   SeedFitCounters *counters) {
     SeedFitCounters cnt;
     const PropagationFlags &pf = ti.prop_config().backward_fit_pflags;
     for (int b0 = 0; b0 < (int)which.size(); b0 += NN) {
@@ -488,8 +488,8 @@ namespace mkfit::pixie {
       *counters = cnt;
   }
 
-  int seeder_drop_outliers(
-      const SeederConfig &cfg, const SeedHitSource &src, const TrackerInfo &ti, TrackVec &seeds, int *n_selected) {
+  int drop_outliers(
+      const PixieConfig &cfg, const SeedHitSource &src, const TrackerInfo &ti, TrackVec &seeds, int *n_selected) {
     if (n_selected)
       *n_selected = 0;
     if (cfg.refit_out_pt <= 0 || cfg.refit_out_n <= 0)
@@ -532,7 +532,7 @@ namespace mkfit::pixie {
           trial_hits.push_back(std::move(hk));
         }
       }
-      seeder_refit_seeds(cfg.fit, src, ti, trials, which, trial_hits);
+      refit_seeds(cfg.fit, src, ti, trials, which, trial_hits);
       // per seed the trial with the largest chi2 drop above refit_out_chi2 (of equals, the first); a failed trial
       // fit left the trial with the seed's own hits
       std::vector<int> next;
@@ -559,12 +559,12 @@ namespace mkfit::pixie {
     return n_dropped;
   }
 
-  void seeder_beamline_states(const SeederConfig::Fit &fit,
-                              const SeedHitSource &src,
-                              const TrackerInfo &ti,
-                              TrackVec &seeds,
-                              SeedFitCounters *counters,
-                              bool at_first_hit) {
+  void beamline_states(const PixieConfig::Fit &fit,
+                       const SeedHitSource &src,
+                       const TrackerInfo &ti,
+                       TrackVec &seeds,
+                       SeedFitCounters *counters,
+                       bool at_first_hit) {
     SeedFitCounters cnt;
     if (fit.beamline_state == 0 || seeds.empty()) {
       if (counters)

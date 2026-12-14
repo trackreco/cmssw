@@ -1,4 +1,4 @@
-#include "RecoTracker/MkFitCore/interface/SeederConfig.h"
+#include "RecoTracker/MkFitCore/interface/PixieConfig.h"
 
 #include "nlohmann/json.hpp"
 
@@ -46,11 +46,11 @@
 
 namespace mkfit::pixie {
 
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::EtaWin, lo, hi, aphi, bphi, aq, bq)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Pattern, layers, win, bwin, sref, eta_win)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::ShapeWin, layer, bin_width, lo, hi)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Merged, tag, q_mpv, q, dsx, dsy, shape, dedup, share)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Fit,
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::EtaWin, lo, hi, aphi, bphi, aq, bq)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Pattern, layers, win, bwin, sref, eta_win)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::ShapeWin, layer, bin_width, lo, hi)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Merged, tag, q_mpv, q, dsx, dsy, shape, dedup, share)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Fit,
                                      mode,
                                      prior_sigma,
                                      prior_scale,
@@ -59,7 +59,7 @@ namespace mkfit::pixie {
                                      beamline_state,
                                      bl_err_rescale,
                                      neg_chi2)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE_2(SeederConfig,
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE_2(PixieConfig,
                                        (pt_min,
                                         d0_max,
                                         zv,
@@ -141,15 +141,15 @@ namespace mkfit::pixie {
     }
   }  // namespace
 
-  void SeederConfig::load(const std::string &json_file) {
+  void PixieConfig::load(const std::string &json_file) {
     std::ifstream ifs(json_file);
     if (!ifs)
-      throw std::runtime_error("SeederConfig::load: cannot open '" + json_file + "'");
+      throw std::runtime_error("PixieConfig::load: cannot open '" + json_file + "'");
     // every member must be present: a file that misses one is a file written for another version. The members
     // added after the working point 2026-10-06-transwin are the exception: a file without them gets the default,
     // which is the behaviour before them.
     nlohmann::ordered_json j = nlohmann::ordered_json::parse(ifs);
-    const nlohmann::ordered_json defaults = SeederConfig();
+    const nlohmann::ordered_json defaults = PixieConfig();
     // a key that is not a member is an error: nlohmann's from_json ignores it, so a misspelt key or a file written for
     // another seeder would otherwise load with defaults in its place. The structs in arrays are checked against a
     // default one, as the default arrays can be empty.
@@ -176,7 +176,7 @@ namespace mkfit::pixie {
       std::string list;
       for (const auto &k : unknown)
         list += (list.empty() ? "" : ", ") + k;
-      throw std::runtime_error("SeederConfig::load: '" + json_file + "' has keys that are not settings: " + list);
+      throw std::runtime_error("PixieConfig::load: '" + json_file + "' has keys that are not settings: " + list);
     }
     for (const char *key :
          {"fk_ot1",       "fk_ot1_eta",        "fk_ot1_gate", "fk_ot2_sig",     "fk_ot2_gate",     "dup_sig",
@@ -196,13 +196,13 @@ namespace mkfit::pixie {
       for (const char *key : {"beamline_state", "bl_err_rescale", "neg_chi2"})
         if (!j["fit"].contains(key))
           j["fit"][key] = defaults["fit"][key];
-    *this = j.get<SeederConfig>();
+    *this = j.get<PixieConfig>();
   }
 
-  void SeederConfig::save(const std::string &json_file) const {
+  void PixieConfig::save(const std::string &json_file) const {
     std::ofstream ofs(json_file);
     if (!ofs)
-      throw std::runtime_error("SeederConfig::save: cannot open '" + json_file + "'");
+      throw std::runtime_error("PixieConfig::save: cannot open '" + json_file + "'");
     ofs << dump() << "\n";
   }
 
@@ -227,7 +227,7 @@ namespace mkfit::pixie {
     }
   }  // namespace
 
-  std::string SeederConfig::dump() const {
+  std::string PixieConfig::dump() const {
     nlohmann::ordered_json j = *this;
     shorten_floats(j);
     return j.dump(1);

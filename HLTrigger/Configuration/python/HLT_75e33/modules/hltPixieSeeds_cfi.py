@@ -1,6 +1,6 @@
 import FWCore.ParameterSet.Config as cms
 
-# The mkFit seeder's seeds as a TrajectorySeedCollection (phase2Pixie)
+# pixie's seeds as a TrajectorySeedCollection (phase2Pixie)
 hltPixieSeeds = cms.EDProducer("MkFitTrajectorySeedConverter",
     mkFitSeeds = cms.InputTag("hltPixieSeedsMkFit"),
     mkFitPixelHits = cms.InputTag("hltMkFitSiPixelHits"),

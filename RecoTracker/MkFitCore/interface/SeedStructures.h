@@ -1,8 +1,8 @@
 #ifndef RecoTracker_MkFitCore_interface_SeedStructures_h
 #define RecoTracker_MkFitCore_interface_SeedStructures_h
 
-// Hit storage of the mkFit seeder (MkSeeder): one SeedLayerOfHits per layer
-// the seeder visits, held by a SeedEventOfHits.
+// Hit storage of pixie (QuadFinder): one SeedLayerOfHits per layer
+// pixie visits, held by a SeedEventOfHits.
 //
 // The hits are the same per-layer HitVecs that EventOfHits takes; a seed
 // refers to them by layer and ORIGINAL index in that HitVec (SeedQuad), so a
@@ -18,7 +18,7 @@
 //
 // The transverse coordinates are taken from the BEAM LINE, not the origin: x, y,
 // r and phi of a hit are relative to the beam spot moved along its slope to the
-// hit's z, so a track's d0 in the seeder is its d0 from the beam. z is global.
+// hit's z, so a track's d0 in pixie is its d0 from the beam. z is global.
 // The beam spot moves with the machine's tuning; in the D121 samples it sits at
 // (1e-5, 0, 0) cm with no slope.
 
@@ -37,7 +37,7 @@
 
 namespace mkfit::pixie {
 
-  // The growth of the seeder's buffers. They keep their capacity from event to event. std::vector's push_back and
+  // The growth of pixie's buffers. They keep their capacity from event to event. std::vector's push_back and
   // resize double the capacity when they need more, which at PU200 sizes (a million doublets per event) leaves up to
   // half of a buffer unused; here a buffer grows by kGrowth. A queue whose size is not known before it is filled
   // starts each event at kGrowth times the size it reached in the previous event (reserve_expected), and is shrunk to
@@ -95,7 +95,7 @@ namespace mkfit::pixie {
   // (ia, ib, ic, id): ORIGINAL hit indices, into the HitVec each layer's hits come from (SeedLayerHits).
   using SeedQuad = std::array<unsigned int, 4>;
 
-  // The hits of one layer, as the seeder takes them: n indices into an external HitVec. In the standalone
+  // The hits of one layer, as pixie takes them: n indices into an external HitVec. In the standalone
   // build every layer has its own HitVec and idx is null (hit k is index k); in CMSSW the pixel and the
   // outer-tracker hits are one HitVec each, indexed by cluster, and idx lists the layer's clusters, so
   // that a quad carries cluster indices, as every mkFit seed and track in CMSSW does.
@@ -105,7 +105,7 @@ namespace mkfit::pixie {
     unsigned int n = 0;
     unsigned int index(unsigned int k) const { return idx ? idx[k] : k; }
   };
-  // by mkFit layer id; a layer the seeder does not use may be left empty
+  // by mkFit layer id; a layer pixie does not use may be left empty
   using SeedHitSource = std::vector<SeedLayerHits>;
   // one HitVec per layer, every hit of it (the standalone layout)
   inline SeedHitSource seed_hit_source(const std::vector<HitVec> &layer_hits) {
@@ -115,7 +115,7 @@ namespace mkfit::pixie {
     return s;
   }
 
-  // The merged-cluster tag of the pixel hits (SeederConfig::Merged): the cuts, set with
+  // The merged-cluster tag of the pixel hits (PixieConfig::Merged): the cuts, set with
   // SeedEventOfHits::set_merged_tag().
   struct SeedMergedTag {
     bool on = false;
@@ -225,7 +225,7 @@ namespace mkfit::pixie {
     std::vector<unsigned int> m_orig;
     // the cluster's length in columns (Hit::spanCols()): along z in the barrel pixels
     std::vector<int> m_span;
-    // the merged-cluster tag bits of each hit (SeedMergedTag, SeederConfig::Merged); empty when the tag is off or
+    // the merged-cluster tag bits of each hit (SeedMergedTag, PixieConfig::Merged); empty when the tag is off or
     // the layer is not a pixel layer
     std::vector<unsigned char> m_mrg;
     // the same in the order of the layer's hits as fill() took them (SeedLayerHits position k)
@@ -244,7 +244,7 @@ namespace mkfit::pixie {
 
   private:
     static unsigned int nq(double lo, double hi, double bin);
-    // the tag bits of hit h on the line from the beam spot (SeederConfig::Merged)
+    // the tag bits of hit h on the line from the beam spot (PixieConfig::Merged)
     unsigned char merged_tag(const Hit &h) const;
 
     const LayerInfo *m_li = nullptr;
@@ -264,7 +264,7 @@ namespace mkfit::pixie {
   // SeedEventOfHits
   //==============================================================================
 
-  // The seeder's layers, by mkFit layer id; a layer is added once and filled per event.
+  // pixie's layers, by mkFit layer id; a layer is added once and filled per event.
   class SeedEventOfHits {
   public:
     // a no-op if the layer is there already
