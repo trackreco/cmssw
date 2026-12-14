@@ -1,9 +1,9 @@
-// The pixel fill of the seeder's seeds (seeder_fill_pixels(), MkSeeder.h), after the pixel fill of MkSeederAlpaka
+// The pixel fill of pixie's seeds (fill_pixels(), Pixie.h), after the pixel fill of MkSeederAlpaka
 // (fillPixelHits): a seed takes pixel hits along its circle on the pixel layers it has no hit on, and overlap hits on
-// other modules, so that it carries the pixel hits its particle left. Everything is in the seeder's beam-relative
-// transverse frame (SeedStructures.h); the hits are fetched from the seeder's binned pixel layers.
+// other modules, so that it carries the pixel hits its particle left. Everything is in pixie's beam-relative
+// transverse frame (SeedStructures.h); the hits are fetched from pixie's binned pixel layers.
 
-#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
+#include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/Config.h"
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"
 
@@ -120,12 +120,12 @@ namespace mkfit::pixie {
     };
   }  // namespace
 
-  int seeder_fill_pixels(const SeederConfig &cfg,
-                         const SeedHitSource &src,
-                         const TrackerInfo &ti,
-                         const SeedEventOfHits &eoh,
-                         TrackVec &seeds,
-                         int *n_hits_added) {
+  int fill_pixels(const PixieConfig &cfg,
+                  const SeedHitSource &src,
+                  const TrackerInfo &ti,
+                  const SeedEventOfHits &eoh,
+                  TrackVec &seeds,
+                  int *n_hits_added) {
     if (n_hits_added)
       *n_hits_added = 0;
     if (cfg.pix_fill <= 0 || seeds.empty())
@@ -168,7 +168,7 @@ namespace mkfit::pixie {
         if (h.index < 0)
           continue;
         if (ti[h.layer].is_pixel()) {
-          // the seeder's frame: x, y from the beam line at the hit's z, as SeedLayerOfHits::fill()
+          // pixie's frame: x, y from the beam line at the hit's z, as SeedLayerOfHits::fill()
           const Hit &hh = hit_of(h.layer, h.index);
           const float dz = hh.z() - bs.z;
           pix.push_back({h, hh.x() - (bs.x + bs.dxdz * dz), hh.y() - (bs.y + bs.dydz * dz), hh.z()});
@@ -333,7 +333,7 @@ namespace mkfit::pixie {
       which.push_back(i);
       hits.push_back(std::move(hv));
     }
-    seeder_refit_seeds(cfg.fit, src, ti, seeds, which, hits);
+    refit_seeds(cfg.fit, src, ti, seeds, which, hits);
     if (n_hits_added)
       *n_hits_added = n_added;
     return which.size();

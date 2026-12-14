@@ -9,47 +9,47 @@
 #include "RecoTracker/Record/interface/TrackerRecoGeometryRecord.h"
 
 // mkFit includes
-#include "RecoTracker/MkFitCore/interface/SeederConfig.h"
+#include "RecoTracker/MkFitCore/interface/PixieConfig.h"
 
 #include <exception>
 
-// The mkFit seeder's configuration (mkfit::pixie::SeederConfig) from a JSON file, as MkFitIterationConfigESProducer
+// pixie's configuration (mkfit::pixie::PixieConfig) from a JSON file, as MkFitIterationConfigESProducer
 // does for an iteration. The file is what `seedsurf --write-config` writes for a working point.
-class MkFitSeederConfigESProducer : public edm::ESProducer {
+class MkFitPixieConfigESProducer : public edm::ESProducer {
 public:
-  MkFitSeederConfigESProducer(const edm::ParameterSet &iConfig);
+  MkFitPixieConfigESProducer(const edm::ParameterSet &iConfig);
 
   static void fillDescriptions(edm::ConfigurationDescriptions &descriptions);
 
-  std::unique_ptr<mkfit::pixie::SeederConfig> produce(const TrackerRecoGeometryRecord &iRecord);
+  std::unique_ptr<mkfit::pixie::PixieConfig> produce(const TrackerRecoGeometryRecord &iRecord);
 
 private:
   const std::string configFile_;
 };
 
-MkFitSeederConfigESProducer::MkFitSeederConfigESProducer(const edm::ParameterSet &iConfig)
+MkFitPixieConfigESProducer::MkFitPixieConfigESProducer(const edm::ParameterSet &iConfig)
     : configFile_{iConfig.getParameter<edm::FileInPath>("config").fullPath()} {
   setWhatProduced(this, iConfig.getParameter<std::string>("ComponentName"));
 }
 
-void MkFitSeederConfigESProducer::fillDescriptions(edm::ConfigurationDescriptions &descriptions) {
+void MkFitPixieConfigESProducer::fillDescriptions(edm::ConfigurationDescriptions &descriptions) {
   edm::ParameterSetDescription desc;
   desc.add<std::string>("ComponentName", "")->setComment("Product label");
   desc.add<edm::FileInPath>("config", edm::FileInPath())
-      ->setComment("Path to the JSON file with the mkFit seeder's configuration (mkfit::pixie::SeederConfig)");
+      ->setComment("Path to the JSON file with pixie's configuration (mkfit::pixie::PixieConfig)");
   descriptions.addWithDefaultLabel(desc);
 }
 
-std::unique_ptr<mkfit::pixie::SeederConfig> MkFitSeederConfigESProducer::produce(
+std::unique_ptr<mkfit::pixie::PixieConfig> MkFitPixieConfigESProducer::produce(
     const TrackerRecoGeometryRecord &iRecord) {
-  auto cfg = std::make_unique<mkfit::pixie::SeederConfig>();
+  auto cfg = std::make_unique<mkfit::pixie::PixieConfig>();
   try {
     cfg->load(configFile_);
   } catch (const std::exception &e) {
     throw cms::Exception("Configuration")
-        << "MkFitSeederConfigESProducer: cannot read the seeder configuration " << configFile_ << ": " << e.what();
+        << "MkFitPixieConfigESProducer: cannot read pixie configuration " << configFile_ << ": " << e.what();
   }
   return cfg;
 }
 
-DEFINE_FWK_EVENTSETUP_MODULE(MkFitSeederConfigESProducer);
+DEFINE_FWK_EVENTSETUP_MODULE(MkFitPixieConfigESProducer);

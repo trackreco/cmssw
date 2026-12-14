@@ -39,7 +39,7 @@ namespace mkfit::pixie {
     // has_map(layer).
     bool segment_in_gap(int layer, const float a[3], const float b[3]) const;
     // As above, with the phi of the segment at the layer given (the beam-line phi is close enough: the ladders'
-    // phi bins are widened by 0.05 rad). The fast form, for the seeder.
+    // phi bins are widened by 0.05 rad). The fast form, for pixie.
     bool segment_in_gap(int layer, const float a[3], const float b[3], float phi) const;
     // the radius the phi of segment_in_gap(..., phi) is to be taken at
     float r_mid(int layer) const { return m_layers[layer].r_mid; }

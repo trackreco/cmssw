@@ -14,7 +14,7 @@
 #include "Geometry/TrackerGeometryBuilder/interface/TrackerGeometry.h"
 #include "MagneticField/Engine/interface/MagneticField.h"
 #include "RecoTracker/MkFit/interface/MkFitSeedWrapper.h"
-#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
+#include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/Track.h"
 #include "TrackingTools/PatternTools/interface/TSCBLBuilderNoMaterial.h"
 #include "TrackingTools/TrajectoryState/interface/TrajectoryStateClosestToBeamLine.h"
@@ -329,7 +329,7 @@ namespace mkfitseedclf {
       f.share_max = std::max(f.share_max, c);
     }
 
-    // the mkFit seeder
+    // pixie
     f.mk_ok = 0;
     f.mk_chi2 = f.mk_fake = f.mk_clean = kNone;
     f.mk_namb = -1;

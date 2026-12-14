@@ -1,8 +1,8 @@
-#ifndef RecoTracker_MkFitCore_interface_SeederConfig_h
-#define RecoTracker_MkFitCore_interface_SeederConfig_h
+#ifndef RecoTracker_MkFitCore_interface_PixieConfig_h
+#define RecoTracker_MkFitCore_interface_PixieConfig_h
 
-// SeederConfig: every setting of the mkFit seeder (MkSeeder with the batched chain finder), in one struct that
-// MkSeeder::configure() builds the seeder from. It is read from and written to JSON; the standalone driver
+// PixieConfig: every setting of pixie (QuadFinder with the batched chain finder), in one struct that
+// QuadFinder::configure() builds pixie from. It is read from and written to JSON; the standalone driver
 // (seedsurf --write-config) produces it from its command-line options, and the CMSSW ESProducer reads it.
 //
 // The defaults are SeedingParams' and SeedChainFinder's own; a working point sets what it needs.
@@ -13,7 +13,7 @@
 
 namespace mkfit::pixie {
 
-  struct SeederConfig {
+  struct PixieConfig {
     // d windows per |eta| slice of the triplet's helix (SeedingParams::EtaWin)
     struct EtaWin {
       float lo = 0, hi = 0, aphi = 0, bphi = 0, aq = 0, bq = 0;
@@ -90,7 +90,7 @@ namespace mkfit::pixie {
     int dedup_hpt = 0;
     float dedup_hpt_pt = 10;
 
-    // The duplicate cleaning of the fitted seeds (seeder_clean_duplicates(), MkSeeder.h), after the fit. A seed
+    // The duplicate cleaning of the fitted seeds (clean_duplicates(), Pixie.h), after the fit. A seed
     // is dropped when a better kept seed shares >= dup_shared hits with it and its helix is compatible: q/pT and
     // cot(theta) within dup_sig sigma (the two seeds' fit errors added), phi and z at the point
     // of closest approach to the beam line within dup_dphi (rad) and dup_dz (cm). Better: fewer outer-tracker
@@ -100,7 +100,7 @@ namespace mkfit::pixie {
     int dup_shared = 1;
     float dup_dphi = 0.05f;
     float dup_dz = 1.0f;
-    // dup_merge: the kept seed takes the hits of the seeds removed for it and is refitted (seeder_clean_duplicates()):
+    // dup_merge: the kept seed takes the hits of the seeds removed for it and is refitted (clean_duplicates()):
     // 1 hits on modules it has no hit on, 2 hits on layers it has no hit on; 0: off
     int dup_merge = 0;
     // dup_noshare_eta: seeds with |eta| >= dup_noshare_eta are also compared with the kept seeds that share no hit
@@ -114,12 +114,12 @@ namespace mkfit::pixie {
     // dup_ns_merge: the seeds removed in that comparison give their hits to the kept seed too (dup_merge); 0: they don't
     int dup_ns_merge = 1;
     // dup_inner: both comparisons take each seed's helix from its inward fit over its hits, at its first hit
-    // (seeder_beamline_states() with at_first_hit), in the field at that hit (Config::bFieldFromZR()); a seed whose
+    // (beamline_states() with at_first_hit), in the field at that hit (Config::bFieldFromZR()); a seed whose
     // inward fit fails keeps its state at the last hit. 0: from the forward fit's state at the last hit, in the
     // nominal field Config::Bfield. Added 2026-12-10: a file without it gets 0.
     int dup_inner = 0;
 
-    // The outward extension of barrel seeds (seeder_extend_seeds(), MkSeeder.h), after the duplicate cleaning: a
+    // The outward extension of barrel seeds (extend_seeds(), Pixie.h), after the duplicate cleaning: a
     // seed whose hits are all in the pixel barrel or OT1-P (layers 0-4), with |eta| < ext_eta, takes the best hit
     // on each of OT1-P, OT2-P and OT3-P beyond its last hit, for the helix through its last three hits, when the
     // hit's score (dphi / sphi)^2 + (dz / sz)^2 (the sigmas of the OT1-P check) is below ext_sig^2, and is refitted.
@@ -132,7 +132,7 @@ namespace mkfit::pixie {
     // ext_any: also seeds with hits in the pixel discs (the transition region), not only in the pixel barrel and OT1-P
     int ext_any = 0;
 
-    // The pixel fill (seeder_fill_pixels(), MkSeeder.h), after the outward extension. A seed with >= 3 pixel hits
+    // The pixel fill (fill_pixels(), Pixie.h), after the outward extension. A seed with >= 3 pixel hits
     // takes, on each pixel layer it has no hit on, the best hit along its circle through its first, middle and last
     // pixel hits and its line z = z_first + cot s (s the transverse arc length from its first pixel hit), when the
     // hit's score (d_rphi / s_rphi)^2 + (dq / s_q)^2 is below pix_fill_sig^2 (pix_fill_sig_disc^2 on the discs when
@@ -150,7 +150,7 @@ namespace mkfit::pixie {
     int pix_fill_ov = 0;
     int pix_fill_dedup = 0;
 
-    // The outlier removal after the fill (seeder_drop_outliers(), MkSeeder.h), as refit_out_* of MkSeederAlpaka. A
+    // The outlier removal after the fill (drop_outliers(), Pixie.h), as refit_out_* of MkSeederAlpaka. A
     // seed with >= 5 hits, a pT of its state of at least refit_out_pt (GeV) and a chi2 above refit_out_chi2 is
     // refitted without each of its droppable hits in turn (an outer-tracker hit, or a pixel hit when it has >= 4
     // pixel hits). The hit whose removal lowers the chi2 most, by more than refit_out_chi2, is dropped and the seed
@@ -185,7 +185,7 @@ namespace mkfit::pixie {
     };
     Merged mrg;
 
-    // The seed fit (seeder_make_seeds(), MkSeeder.h): the state and covariance of a seed from its quad.
+    // The seed fit (make_seeds(), Pixie.h): the state and covariance of a seed from its quad.
     // mode 1: the helix through the first, a middle and the last hit, at the first hit, with the prior
     //   prior_sigma (times prior_scale; sigma(1/pT) relative to the helix's own 1/pT), then the Kalman update
     //   with each of the four hits on its module plane, with material; the state ends at the last hit.
@@ -197,8 +197,8 @@ namespace mkfit::pixie {
       float prior_scale = 1.0f;
       int pos_from_hit0 = 0;
       std::array<float, 6> fake_sigma = {0.002f, 0.002f, 0.002f, 0.03f, 0.0015f, 0.0008f};
-      // beamline_state 1 (a test, for the phase-2 HLT): after the last step of the seeder (seeder_beamline_states(),
-      // MkSeeder.h), each seed is fitted inward over its hits, from its state at the last hit with the covariance
+      // beamline_state 1 (a test, for the phase-2 HLT): after the last step of pixie (beamline_states(),
+      // Pixie.h), each seed is fitted inward over its hits, from its state at the last hit with the covariance
       // times bl_err_rescale, and the state at its first hit is propagated without material onto its last hit's
       // module plane. The seed keeps its state at the last hit, but taken back to the beam line without material it
       // gives the fit of all its hits at the first hit. At the HLT, LST's input (LSTInputProducer) and the pixel
@@ -209,8 +209,8 @@ namespace mkfit::pixie {
       float bl_err_rescale = 100.f;
       // neg_chi2 1: a fit with a negative chi2 increment at any hit fails, as one with a non-finite or negative
       // variance does; such an increment means the covariance it came from is no longer positive definite. A quad
-      // whose forward fit fails is dropped; a seed whose refit (seeder_refit_seeds()) fails is left as it was; a
-      // seed whose inward fit (seeder_beamline_states()) fails keeps its forward state. 0: such a fit is kept, as
+      // whose forward fit fails is dropped; a seed whose refit (refit_seeds()) fails is left as it was; a
+      // seed whose inward fit (beamline_states()) fails keeps its forward state. 0: such a fit is kept, as
       // before. Added 2026-12-11: a file without it gets 0.
       int neg_chi2 = 0;
     };

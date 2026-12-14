@@ -368,7 +368,7 @@ namespace mkfit::pixie {
       std::vector<int> lo, hi;  // per |cot| bin
       bool ok() const { return !lo.empty(); }
       int bin(float acot) const { return std::min((int)(acot * inv_bw), (int)lo.size() - 1); }
-      // exempt: the hit passes the upper limit (SeederConfig::Merged::shape)
+      // exempt: the hit passes the upper limit (PixieConfig::Merged::shape)
       int pass(int span, float acot, int exempt = 0) const {
         const int b = bin(acot);
         return (span >= lo[b]) & ((span <= hi[b]) | exempt);

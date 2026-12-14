@@ -1,7 +1,7 @@
-// The outward extension of the seeder's barrel seeds into the outer tracker's P layers (seeder_extend_seeds(),
-// MkSeeder.h), so that the seeds LST gets look like Patatrack's at the HLT, which carry one hit on each of OT1-3.
+// The outward extension of pixie's barrel seeds into the outer tracker's P layers (extend_seeds(),
+// Pixie.h), so that the seeds LST gets look like Patatrack's at the HLT, which carry one hit on each of OT1-3.
 
-#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
+#include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"
 #include "RecoTracker/MkFitCore/src/SeedChainFinder.h"
 
@@ -10,8 +10,8 @@
 
 namespace mkfit::pixie {
 
-  int seeder_extend_seeds(
-      const SeederConfig &cfg, const SeedHitSource &src, const TrackerInfo &ti, TrackVec &seeds, int *n_hits_added) {
+  int extend_seeds(
+      const PixieConfig &cfg, const SeedHitSource &src, const TrackerInfo &ti, TrackVec &seeds, int *n_hits_added) {
     if (n_hits_added)
       *n_hits_added = 0;
     if (cfg.ext_ot <= 0 || seeds.empty())
@@ -112,7 +112,7 @@ namespace mkfit::pixie {
         hits.push_back(std::move(hv));
       }
     }
-    seeder_refit_seeds(cfg.fit, src, ti, seeds, which, hits);
+    refit_seeds(cfg.fit, src, ti, seeds, which, hits);
     if (n_hits_added)
       *n_hits_added = n_added;
     return which.size();
