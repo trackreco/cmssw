@@ -42,7 +42,7 @@
     SEEDCONF_PASTE_2(NLOHMANN_JSON_FROM, L1, L2)                                                \
   }
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::EtaWin, lo, hi, aphi, bphi, aq, bq)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(SeederConfig::Pattern, layers, win, bwin, sref, eta_win)
@@ -188,4 +188,4 @@ namespace mkfit {
     return j.dump(1);
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie

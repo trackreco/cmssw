@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   namespace {
 
@@ -693,4 +693,4 @@ namespace mkfit {
       *counters = cnt;
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie

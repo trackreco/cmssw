@@ -24,13 +24,20 @@
 #include <utility>
 #include <vector>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   struct SeedChain;
   class SeedChainFinder;
   class SeedLayerEnvelopes;
   class SensorGapMap;
-  class TrackerInfo;
+
+  // Per-seed quality from the seeder, indexed by seed label: the seeder labels its seeds by quad index, and a found
+  // track carries its seed's label. The defaults mean "unknown".
+  struct SeedQuality {
+    float clean_score = -1;  // the seeder's cleaning score
+    float fake_score = -1;   // the seeder's fake score
+    int n_amb = 0;           // quads the seeder dropped for sharing >= 3 hits with this one
+  };
 
   // One quad kept by MkSeeder::seed(): its layers and hit indices (into the HitVec each layer's hits come
   // from), the cleaning score, the fake score, and the quads the cleaning dropped for sharing hits with it.
@@ -53,7 +60,7 @@ namespace mkfit {
   // The seeds of the quads (SeederConfig::Fit): per quad a Track with the fitted state at its last hit, its
   // four hits, the quad's index as the label and track_algo as the algorithm. A quad without a helix or
   // with a failed fit gets no seed, so the labels can have gaps. quality, if given: per quad, i.e. by
-  // label, the SeedQuality (Track.h). The hits are looked up in src as the seeder took them.
+  // label, the SeedQuality (above). The hits are looked up in src as the seeder took them.
   void seeder_make_seeds(const SeederConfig::Fit &fit,
                          const std::vector<SeederQuad> &quads,
                          const SeedHitSource &src,
@@ -234,6 +241,6 @@ namespace mkfit {
     std::vector<unsigned char> m_cl_hpt;  // per quad: 1 if its pT is >= hpt_pt (hpt_shared)
   };
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie
 
 #endif

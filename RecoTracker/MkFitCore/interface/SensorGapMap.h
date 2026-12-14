@@ -20,8 +20,10 @@
 #include <vector>
 
 namespace mkfit {
-
   class TrackerInfo;
+}
+
+namespace mkfit::pixie {
 
   class SensorGapMap {
   public:
@@ -95,6 +97,6 @@ namespace mkfit {
     float m_margin = 0;
   };
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie
 
 #endif

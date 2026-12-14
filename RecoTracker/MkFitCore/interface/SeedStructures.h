@@ -35,7 +35,7 @@
 #include <memory>
 #include <vector>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   // The growth of the seeder's buffers. They keep their capacity from event to event. std::vector's push_back and
   // resize double the capacity when they need more, which at PU200 sizes (a million doublets per event) leaves up to
@@ -293,6 +293,6 @@ namespace mkfit {
     std::map<int, const SeedLayerOfHits *> m_map;
   };
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie
 
 #endif

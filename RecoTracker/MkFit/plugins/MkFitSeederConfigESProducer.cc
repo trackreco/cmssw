@@ -13,7 +13,7 @@
 
 #include <exception>
 
-// The mkFit seeder's configuration (mkfit::SeederConfig) from a JSON file, as MkFitIterationConfigESProducer
+// The mkFit seeder's configuration (mkfit::pixie::SeederConfig) from a JSON file, as MkFitIterationConfigESProducer
 // does for an iteration. The file is what `seedsurf --write-config` writes for a working point.
 class MkFitSeederConfigESProducer : public edm::ESProducer {
 public:
@@ -21,7 +21,7 @@ public:
 
   static void fillDescriptions(edm::ConfigurationDescriptions &descriptions);
 
-  std::unique_ptr<mkfit::SeederConfig> produce(const TrackerRecoGeometryRecord &iRecord);
+  std::unique_ptr<mkfit::pixie::SeederConfig> produce(const TrackerRecoGeometryRecord &iRecord);
 
 private:
   const std::string configFile_;
@@ -36,12 +36,13 @@ void MkFitSeederConfigESProducer::fillDescriptions(edm::ConfigurationDescription
   edm::ParameterSetDescription desc;
   desc.add<std::string>("ComponentName", "")->setComment("Product label");
   desc.add<edm::FileInPath>("config", edm::FileInPath())
-      ->setComment("Path to the JSON file with the mkFit seeder's configuration (mkfit::SeederConfig)");
+      ->setComment("Path to the JSON file with the mkFit seeder's configuration (mkfit::pixie::SeederConfig)");
   descriptions.addWithDefaultLabel(desc);
 }
 
-std::unique_ptr<mkfit::SeederConfig> MkFitSeederConfigESProducer::produce(const TrackerRecoGeometryRecord &iRecord) {
-  auto cfg = std::make_unique<mkfit::SeederConfig>();
+std::unique_ptr<mkfit::pixie::SeederConfig> MkFitSeederConfigESProducer::produce(
+    const TrackerRecoGeometryRecord &iRecord) {
+  auto cfg = std::make_unique<mkfit::pixie::SeederConfig>();
   try {
     cfg->load(configFile_);
   } catch (const std::exception &e) {
