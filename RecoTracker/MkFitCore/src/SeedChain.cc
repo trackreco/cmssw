@@ -1,6 +1,6 @@
 #include "RecoTracker/MkFitCore/interface/SeedChain.h"
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   void SeedChain::setup(const SeedLayerEnvelopes &o, int side_, const std::set<int> &have) {
     own = &o;
@@ -84,4 +84,4 @@ namespace mkfit {
     par_built_ = true;
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie

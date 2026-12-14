@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   void SensorGapMap::build(const TrackerInfo &ti, float margin) {
     m_margin = margin;
@@ -187,4 +187,4 @@ namespace mkfit {
     }
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie

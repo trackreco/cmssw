@@ -13,7 +13,7 @@ def customizeMkFitSeederSeeds(process, config = 'RecoTracker/MkFit/data/mkfit-ph
     A seed has 4 hits: pixel hits, and an OT1-P (outer-tracker layer 1, PS module P sensor) hit where a pixel
     layer is missing.
 
-    config: the seeder's configuration (mkfit::SeederConfig JSON); the default is working point
+    config: the seeder's configuration (mkfit::pixie::SeederConfig JSON); the default is working point
     2026-10-06-transwin of the trackreco mkfit-seeding branch."""
     from RecoTracker.MkFit.mkFitSeederConfigESProducer_cfi import mkFitSeederConfigESProducer as _config
     from RecoTracker.MkFit.mkFitSeederProducer_cfi import mkFitSeederProducer as _seeder

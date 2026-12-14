@@ -29,15 +29,15 @@
 namespace {
   // Per stream: the seeder (it keeps per-event buffers) and the record it was configured for.
   struct MkFitSeederCache {
-    std::unique_ptr<mkfit::MkSeeder> seeder;
+    std::unique_ptr<mkfit::pixie::MkSeeder> seeder;
     unsigned long long recordCacheId = 0;
     std::vector<std::vector<unsigned int>> layerHits;  // per mkFit layer, the cluster indices of its hits
-    std::vector<mkfit::SeederQuad> quads;
+    std::vector<mkfit::pixie::SeederQuad> quads;
   };
 }  // namespace
 
-// The mkFit seeder (mkfit::MkSeeder) on the event's mkFit hits: quads from the pixel layers and OT1-P, fitted
-// into mkFit seed tracks (mkfit::seeder_make_seeds) with the seeder's quality field. Phase 2 only.
+// The mkFit seeder (mkfit::pixie::MkSeeder) on the event's mkFit hits: quads from the pixel layers and OT1-P, fitted
+// into mkFit seed tracks (mkfit::pixie::seeder_make_seeds) with the seeder's quality field. Phase 2 only.
 //
 // The seeds go to MkFitTrajectorySeedConverter, which makes the CMSSW TrajectorySeeds and the mkFit seeds that
 // match them one to one, for MkFitProducer and MkFitOutputConverter.
@@ -58,7 +58,7 @@ private:
   const edm::EDGetTokenT<std::vector<int>> stripLayerIndexToken_;
   const edm::EDGetTokenT<reco::BeamSpot> beamSpotToken_;
   const edm::ESGetToken<MkFitGeometry, TrackerRecoGeometryRecord> mkFitGeomToken_;
-  const edm::ESGetToken<mkfit::SeederConfig, TrackerRecoGeometryRecord> seederConfigToken_;
+  const edm::ESGetToken<mkfit::pixie::SeederConfig, TrackerRecoGeometryRecord> seederConfigToken_;
   const edm::EDPutTokenT<MkFitSeedWrapper> putToken_;
   const bool beamlineSeeds_;
   edm::EDPutTokenT<MkFitSeedWrapper> beamlinePutToken_;
@@ -94,12 +94,12 @@ void MkFitSeederProducer::fillDescriptions(edm::ConfigurationDescriptions& descr
   desc.add("beamSpot", edm::InputTag{"offlineBeamSpot"})
       ->setComment("The origin of the seeder's transverse coordinates");
   desc.add<edm::ESInputTag>("config", edm::ESInputTag{"", "mkFitSeederConfig"})
-      ->setComment("The seeder's configuration (mkfit::SeederConfig, MkFitSeederConfigESProducer)");
+      ->setComment("The seeder's configuration (mkfit::pixie::SeederConfig, MkFitSeederConfigESProducer)");
   desc.add<std::string>("algorithm", "initialStep")->setComment("The track algorithm the seeds are given");
   desc.add<bool>("beamlineSeeds", false)
       ->setComment(
           "Also put out ('beamline') the same seeds, in the same order, with the state of the inward fit "
-          "(mkfit::seeder_beamline_states()): for consumers that take the seed's state to the beam line");
+          "(mkfit::pixie::seeder_beamline_states()): for consumers that take the seed's state to the beam line");
   desc.add("maxNSeeds", 500000U)->setComment("An event with more seeds gets none, with an error message");
   descriptions.addWithDefaultLabel(desc);
 }
@@ -120,7 +120,7 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
   MkFitSeederCache& cache = *streamCache(iID);
   const unsigned long long recordCacheId = iSetup.get<TrackerRecoGeometryRecord>().cacheIdentifier();
   if (!cache.seeder || cache.recordCacheId != recordCacheId) {
-    cache.seeder = std::make_unique<mkfit::MkSeeder>();
+    cache.seeder = std::make_unique<mkfit::pixie::MkSeeder>();
     cache.seeder->configure(seederConfig, trackerInfo);
     cache.recordCacheId = recordCacheId;
   }
@@ -147,7 +147,7 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
   };
   add(pixelLayerIndex, true);
   add(stripLayerIndex, false);
-  mkfit::SeedHitSource src(nLayers);
+  mkfit::pixie::SeedHitSource src(nLayers);
   for (int l = 0; l < nLayers; ++l)
     src[l] = {trackerInfo[l].is_pixel() ? &pixelHits.hits() : &stripHits.hits(),
               cache.layerHits[l].data(),
@@ -157,27 +157,30 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
   const mkfit::BeamSpot mkfitBeamSpot(
       bs.x0(), bs.y0(), bs.z0(), bs.sigmaZ(), bs.BeamWidthX(), bs.BeamWidthY(), bs.dxdz(), bs.dydz());
 
-  mkfit::SeedCounters counters;
+  mkfit::pixie::SeedCounters counters;
   cache.seeder->seed(src, mkfitBeamSpot, cache.quads, counters);
 
   mkfit::TrackVec seeds;
-  std::vector<mkfit::SeedQuality> qualityByQuad;
-  mkfit::SeedFitCounters fitCounters;
-  mkfit::seeder_make_seeds(seederConfig.fit, cache.quads, src, trackerInfo, algo_, seeds, &qualityByQuad, &fitCounters);
+  std::vector<mkfit::pixie::SeedQuality> qualityByQuad;
+  mkfit::pixie::SeedFitCounters fitCounters;
+  mkfit::pixie::seeder_make_seeds(
+      seederConfig.fit, cache.quads, src, trackerInfo, algo_, seeds, &qualityByQuad, &fitCounters);
   int nMerged = 0;
-  const mkfit::SeedEventOfHits& eoh = cache.seeder->hits();
-  const int nDup = mkfit::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged, &eoh);
+  const mkfit::pixie::SeedEventOfHits& eoh = cache.seeder->hits();
+  const int nDup =
+      mkfit::pixie::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged, &eoh);
   int nExtHits = 0;
-  const int nExt = mkfit::seeder_extend_seeds(seederConfig, src, trackerInfo, seeds, &nExtHits);
+  const int nExt = mkfit::pixie::seeder_extend_seeds(seederConfig, src, trackerInfo, seeds, &nExtHits);
   int nFillHits = 0, nDup2 = 0, nMerged2 = 0;
-  const int nFill = mkfit::seeder_fill_pixels(seederConfig, src, trackerInfo, eoh, seeds, &nFillHits);
+  const int nFill = mkfit::pixie::seeder_fill_pixels(seederConfig, src, trackerInfo, eoh, seeds, &nFillHits);
   int nOutSel = 0;
-  const int nOut = mkfit::seeder_drop_outliers(seederConfig, src, trackerInfo, seeds, &nOutSel);
+  const int nOut = mkfit::pixie::seeder_drop_outliers(seederConfig, src, trackerInfo, seeds, &nOutSel);
   if (seederConfig.pix_fill > 0 && seederConfig.pix_fill_dedup)
-    nDup2 = mkfit::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged2, &eoh);
+    nDup2 =
+        mkfit::pixie::seeder_clean_duplicates(seederConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged2, &eoh);
   // a test for the phase-2 HLT, off by default: states that consumers can take to the beam line (SeederConfig::Fit)
-  mkfit::SeedFitCounters blCounters;
-  mkfit::seeder_beamline_states(seederConfig.fit, src, trackerInfo, seeds, &blCounters);
+  mkfit::pixie::SeedFitCounters blCounters;
+  mkfit::pixie::seeder_beamline_states(seederConfig.fit, src, trackerInfo, seeds, &blCounters);
   LogDebug("MkFitSeederProducer") << counters.quads << " quads found, " << cache.quads.size() << " kept, "
                                   << seeds.size() << " seeds; " << fitCounters.n_bad_helix << " without a helix, "
                                   << fitCounters.n_fail << " failed fits, " << fitCounters.n_neg_chi2
@@ -191,24 +194,24 @@ void MkFitSeederProducer::produce(edm::StreamID iID, edm::Event& iEvent, const e
   if (seeds.size() > maxNSeeds_) {
     edm::LogError("TooManySeeds") << "Exceeded maximum number of seeds! maxNSeeds=" << maxNSeeds_
                                   << " nSeed=" << seeds.size();
-    iEvent.emplace(putToken_, mkfit::TrackVec(), std::vector<mkfit::SeedQuality>());
+    iEvent.emplace(putToken_, mkfit::TrackVec(), std::vector<mkfit::pixie::SeedQuality>());
     if (beamlineSeeds_)
-      iEvent.emplace(beamlinePutToken_, mkfit::TrackVec(), std::vector<mkfit::SeedQuality>());
+      iEvent.emplace(beamlinePutToken_, mkfit::TrackVec(), std::vector<mkfit::pixie::SeedQuality>());
     return;
   }
   // the seeds labelled by their position, the quality with them (the fit labels by quad and skips failures)
-  std::vector<mkfit::SeedQuality> quality(seeds.size());
+  std::vector<mkfit::pixie::SeedQuality> quality(seeds.size());
   for (unsigned int i = 0; i < seeds.size(); ++i) {
     quality[i] = qualityByQuad[seeds[i].label()];
     seeds[i].setLabel(i);
   }
   if (beamlineSeeds_) {
     mkfit::TrackVec beamline = seeds;
-    mkfit::SeederConfig::Fit fit = seederConfig.fit;
+    mkfit::pixie::SeederConfig::Fit fit = seederConfig.fit;
     fit.beamline_state = 1;
     // the state stays on the first hit's module plane: the converter carries it onto the last hit's module in the
     // field in which the pixel tracks take it back to the beam line
-    mkfit::seeder_beamline_states(fit, src, trackerInfo, beamline, nullptr, true);
+    mkfit::pixie::seeder_beamline_states(fit, src, trackerInfo, beamline, nullptr, true);
     iEvent.emplace(beamlinePutToken_, std::move(beamline), quality);
   }
   iEvent.emplace(putToken_, std::move(seeds), std::move(quality));

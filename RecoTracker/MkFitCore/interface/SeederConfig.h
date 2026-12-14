@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   struct SeederConfig {
     // d windows per |eta| slice of the triplet's helix (SeedingParams::EtaWin)
@@ -221,6 +221,6 @@ namespace mkfit {
     std::string dump() const;  // the JSON, for printouts
   };
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie
 
 #endif
