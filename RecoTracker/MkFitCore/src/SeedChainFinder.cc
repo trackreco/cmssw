@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   void SeedChainFinder::setup(SeedChain &c) {
     C = &c;
@@ -901,4 +901,4 @@ namespace mkfit {
     cnt.c_touched += n_ct, cnt.triplets += n_tr, cnt.d_touched += n_dt, cnt.quads += n_qd;
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie

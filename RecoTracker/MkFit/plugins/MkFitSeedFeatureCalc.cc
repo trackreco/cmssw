@@ -14,6 +14,7 @@
 #include "Geometry/TrackerGeometryBuilder/interface/TrackerGeometry.h"
 #include "MagneticField/Engine/interface/MagneticField.h"
 #include "RecoTracker/MkFit/interface/MkFitSeedWrapper.h"
+#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
 #include "RecoTracker/MkFitCore/interface/Track.h"
 #include "TrackingTools/PatternTools/interface/TSCBLBuilderNoMaterial.h"
 #include "TrackingTools/TrajectoryState/interface/TrajectoryStateClosestToBeamLine.h"

@@ -40,7 +40,7 @@
 #include <map>
 #include <vector>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   namespace seedchain {
     constexpr float kPi = 3.14159265358979323846f;
@@ -582,6 +582,6 @@ namespace mkfit {
     void forward(std::vector<std::pair<std::array<int, 4>, SeedQuad>> &out, SeedCounters &cnt);
   };
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie
 
 #endif

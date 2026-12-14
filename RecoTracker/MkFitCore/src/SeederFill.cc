@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   namespace {
     float wrap_phi(float d) { return d - Const::TwoPI * std::round(d / Const::TwoPI); }
@@ -339,4 +339,4 @@ namespace mkfit {
     return which.size();
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie

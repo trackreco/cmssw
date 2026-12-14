@@ -43,7 +43,7 @@
 #include <utility>
 #include <vector>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   //==============================================================================
   // SeedingParams
@@ -309,6 +309,6 @@ namespace mkfit {
     void build_params();
   };
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie
 
 #endif

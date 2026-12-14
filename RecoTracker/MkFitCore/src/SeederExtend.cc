@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   int seeder_extend_seeds(
       const SeederConfig &cfg, const SeedHitSource &src, const TrackerInfo &ti, TrackVec &seeds, int *n_hits_added) {
@@ -118,4 +118,4 @@ namespace mkfit {
     return which.size();
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie

@@ -1,6 +1,7 @@
 #include "RecoTracker/MkFit/interface/MkFitSeedWrapper.h"
 
 // mkFit includes
+#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
 #include "RecoTracker/MkFitCore/interface/Track.h"
 
 MkFitSeedWrapper::MkFitSeedWrapper() = default;
@@ -8,12 +9,12 @@ MkFitSeedWrapper::MkFitSeedWrapper() = default;
 MkFitSeedWrapper::MkFitSeedWrapper(mkfit::TrackVec seeds)
     : seeds_{std::make_unique<mkfit::TrackVec>(std::move(seeds))} {}
 
-MkFitSeedWrapper::MkFitSeedWrapper(mkfit::TrackVec seeds, std::vector<mkfit::SeedQuality> quality)
+MkFitSeedWrapper::MkFitSeedWrapper(mkfit::TrackVec seeds, std::vector<mkfit::pixie::SeedQuality> quality)
     : seeds_{std::make_unique<mkfit::TrackVec>(std::move(seeds))},
-      quality_{std::make_unique<std::vector<mkfit::SeedQuality>>(std::move(quality))} {}
+      quality_{std::make_unique<std::vector<mkfit::pixie::SeedQuality>>(std::move(quality))} {}
 
-std::vector<mkfit::SeedQuality> const& MkFitSeedWrapper::quality() const {
-  static const std::vector<mkfit::SeedQuality> empty;
+std::vector<mkfit::pixie::SeedQuality> const& MkFitSeedWrapper::quality() const {
+  static const std::vector<mkfit::pixie::SeedQuality> empty;
   return quality_ ? *quality_ : empty;
 }
 

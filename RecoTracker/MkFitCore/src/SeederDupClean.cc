@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   namespace {
     struct DupPar {
@@ -251,4 +251,4 @@ namespace mkfit {
     return n - nk;
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie

@@ -28,6 +28,7 @@
 #include "RecoTracker/Record/interface/TrackerRecoGeometryRecord.h"
 
 // mkFit includes
+#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
 #include "RecoTracker/MkFitCore/interface/Track.h"
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"
 
@@ -169,7 +170,7 @@ void MkFitTrajectorySeedConverter::produce(edm::StreamID, edm::Event& iEvent, co
   out.reserve(seeds.size());
   mkfit::TrackVec outMkFit;
   outMkFit.reserve(seeds.size());
-  std::vector<mkfit::SeedQuality> outQuality;
+  std::vector<mkfit::pixie::SeedQuality> outQuality;
   outQuality.reserve(quality.size());
   int nFailed = 0;
   int nBeamlineNotFirst = 0;

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   //==============================================================================
   // SeedLayerOfHits
@@ -176,4 +176,4 @@ namespace mkfit {
       kv.second->fill(src[kv.first], bs);
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie

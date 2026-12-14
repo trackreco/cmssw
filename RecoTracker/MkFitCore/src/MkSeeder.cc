@@ -9,7 +9,7 @@
 #include <set>
 #include <stdexcept>
 
-namespace mkfit {
+namespace mkfit::pixie {
 
   MkSeeder::MkSeeder() {
     m_finder[0] = std::make_unique<SeedChainFinder>();
@@ -387,4 +387,4 @@ namespace mkfit {
         hl[gk] = CleanHL();
   }
 
-}  // namespace mkfit
+}  // namespace mkfit::pixie
