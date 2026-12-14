@@ -16,9 +16,9 @@ namespace mkfit {
     struct DupPar {
       float qpt, cot, phi0, z0;  // the helix at the point of closest approach to the beam line (x = y = 0)
       float eta;
-      float v_qpt, v_cot;        // their variances
-      int tier;                  // outer-tracker hits
-      float score;               // the seeder's cleaning score
+      float v_qpt, v_cot;  // their variances
+      int tier;            // outer-tracker hits
+      float score;         // the seeder's cleaning score
     };
 
     struct PcaHelix {
@@ -73,10 +73,15 @@ namespace mkfit {
       DupPar &p = P[i];
       // dup_inner 0: the nominal field as a constant, the expression from before dup_inner
       const PcaHelix h =
-          cfg.dup_inner
-              ? pca_helix(t.x(), t.y(), t.z(), t.invpT(), t.momPhi(), t.theta(), t.charge(),
-                          Config::bFieldFromZR(t.z(), t.posR()))
-              : pca_helix(t.x(), t.y(), t.z(), t.invpT(), t.momPhi(), t.theta(), t.charge(), Config::Bfield);
+          cfg.dup_inner ? pca_helix(t.x(),
+                                    t.y(),
+                                    t.z(),
+                                    t.invpT(),
+                                    t.momPhi(),
+                                    t.theta(),
+                                    t.charge(),
+                                    Config::bFieldFromZR(t.z(), t.posR()))
+                        : pca_helix(t.x(), t.y(), t.z(), t.invpT(), t.momPhi(), t.theta(), t.charge(), Config::Bfield);
       const float sth = std::sin(t.theta());
       p.qpt = h.qpt, p.cot = h.cot, p.eta = h.eta, p.phi0 = h.phi0, p.z0 = h.z0;
       p.v_qpt = t.errors().At(3, 3);
@@ -102,7 +107,8 @@ namespace mkfit {
     std::vector<int> cand;
     // the kept seeds at |eta| >= dup_noshare_eta - dup_deta by (phi0, eta) bin, the bins as wide as the windows
     const bool noshare = cfg.dup_noshare_eta < 10;
-    const int nbphi = noshare ? std::max(1, (int)(Const::TwoPI / (cfg.dup_ns_dphi > 0 ? cfg.dup_ns_dphi : cfg.dup_dphi))) : 1;
+    const int nbphi =
+        noshare ? std::max(1, (int)(Const::TwoPI / (cfg.dup_ns_dphi > 0 ? cfg.dup_ns_dphi : cfg.dup_dphi))) : 1;
     const float bphi = Const::TwoPI / nbphi;
     auto bin_of = [&](const DupPar &p, int dphi_bin, int deta_bin) {
       const int ip = ((int)std::floor((p.phi0 + Const::PI) / bphi) + dphi_bin + 2 * nbphi) % nbphi;
