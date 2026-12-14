@@ -1,6 +1,6 @@
 import FWCore.ParameterSet.Config as cms
 
-def customizeMkFitSeederSeeds(process, config = 'RecoTracker/MkFit/data/mkfit-phase2-seeder.json', label = 'mkFitSeederSeeds'):
+def customizeMkFitSeederSeeds(process, config = 'RecoTracker/MkFit/data/mkfit-phase2-pixie.json', label = 'mkFitSeederSeeds'):
     """The mkFit seeder's seeds as TrajectorySeeds, beside the standard tracking and used by nothing in it.
 
     For phase 2 with mkFit in initialStep (the default), whose mkFit hit converters (mkFitSiPixelHits,

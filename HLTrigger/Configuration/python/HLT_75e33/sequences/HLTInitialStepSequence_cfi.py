@@ -121,7 +121,7 @@ trackingMkFitFit.toReplaceWith(HLTInitialStepSequence, _HLTInitialStepSequenceMk
 
 # the mkFit hit conversion, the seeder and the seed classifier run in HLTPhase2PixelTracksAndVerticesSequence (their
 # seeds feed the pixel vertices)
-_HLTInitialStepSequenceMkSeeder = cms.Sequence(
+_HLTInitialStepSequencePixie = cms.Sequence(
     hltInputLST
     +hltLST
     +hltInitialStepTrajectorySeedsLST
@@ -132,5 +132,5 @@ _HLTInitialStepSequenceMkSeeder = cms.Sequence(
     +HLTInitialStepHPSelectionSequence
 )
 
-from Configuration.ProcessModifiers.phase2MkSeeder_cff import phase2MkSeeder
-phase2MkSeeder.toReplaceWith(HLTInitialStepSequence, _HLTInitialStepSequenceMkSeeder)
+from Configuration.ProcessModifiers.phase2Pixie_cff import phase2Pixie
+phase2Pixie.toReplaceWith(HLTInitialStepSequence, _HLTInitialStepSequencePixie)

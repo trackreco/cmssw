@@ -10,5 +10,5 @@ hltInputLST = cms.EDProducer('LSTInputProducer@alpaka',
     )
 )
 
-from Configuration.ProcessModifiers.phase2MkSeeder_cff import phase2MkSeeder
-phase2MkSeeder.toModify(hltInputLST, pixelSeeds = ['hltMkFitSeederSeedsClassified'])
+from Configuration.ProcessModifiers.phase2Pixie_cff import phase2Pixie
+phase2Pixie.toModify(hltInputLST, pixelSeeds = ['hltPixieSeedsClassified'])
