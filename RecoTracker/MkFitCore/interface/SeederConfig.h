@@ -216,6 +216,7 @@ namespace mkfit::pixie {
     };
     Fit fit;
 
+    // throws if the file cannot be read, has a key that is not a setting, or lacks a setting added before 2026-10-06
     void load(const std::string &json_file);
     void save(const std::string &json_file) const;
     std::string dump() const;  // the JSON, for printouts

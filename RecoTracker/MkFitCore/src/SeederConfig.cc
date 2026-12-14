@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <fstream>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 // As IterationConfig.cc: to_json / from_json for both json and ordered_json, so that a saved file keeps the
 // member order.
@@ -124,6 +126,21 @@ namespace mkfit::pixie {
                                         mrg,
                                         fit))
 
+  namespace {
+    // The keys of j that ref does not have, as path + key, into out; objects within objects are checked in turn.
+    void unknown_keys(const nlohmann::ordered_json &j,
+                      const nlohmann::ordered_json &ref,
+                      const std::string &path,
+                      std::vector<std::string> &out) {
+      for (auto it = j.begin(); it != j.end(); ++it) {
+        if (!ref.contains(it.key()))
+          out.push_back(path + it.key());
+        else if (it->is_object() && ref[it.key()].is_object())
+          unknown_keys(*it, ref[it.key()], path + it.key() + ".", out);
+      }
+    }
+  }  // namespace
+
   void SeederConfig::load(const std::string &json_file) {
     std::ifstream ifs(json_file);
     if (!ifs)
@@ -133,6 +150,34 @@ namespace mkfit::pixie {
     // which is the behaviour before them.
     nlohmann::ordered_json j = nlohmann::ordered_json::parse(ifs);
     const nlohmann::ordered_json defaults = SeederConfig();
+    // a key that is not a member is an error: nlohmann's from_json ignores it, so a misspelt key or a file written for
+    // another seeder would otherwise load with defaults in its place. The structs in arrays are checked against a
+    // default one, as the default arrays can be empty.
+    std::vector<std::string> unknown;
+    unknown_keys(j, defaults, "", unknown);
+    const nlohmann::ordered_json pattern = Pattern(), eta_win = EtaWin(), shape_win = ShapeWin();
+    if (j.contains("patterns") && j["patterns"].is_array())
+      for (size_t i = 0; i < j["patterns"].size(); ++i) {
+        const auto &p = j["patterns"][i];
+        const std::string pp = "patterns[" + std::to_string(i) + "].";
+        if (!p.is_object())
+          continue;
+        unknown_keys(p, pattern, pp, unknown);
+        if (p.contains("eta_win") && p["eta_win"].is_array())
+          for (size_t k = 0; k < p["eta_win"].size(); ++k)
+            if (p["eta_win"][k].is_object())
+              unknown_keys(p["eta_win"][k], eta_win, pp + "eta_win[" + std::to_string(k) + "].", unknown);
+      }
+    if (j.contains("shape_win") && j["shape_win"].is_array())
+      for (size_t i = 0; i < j["shape_win"].size(); ++i)
+        if (j["shape_win"][i].is_object())
+          unknown_keys(j["shape_win"][i], shape_win, "shape_win[" + std::to_string(i) + "].", unknown);
+    if (!unknown.empty()) {
+      std::string list;
+      for (const auto &k : unknown)
+        list += (list.empty() ? "" : ", ") + k;
+      throw std::runtime_error("SeederConfig::load: '" + json_file + "' has keys that are not settings: " + list);
+    }
     for (const char *key :
          {"fk_ot1",       "fk_ot1_eta",        "fk_ot1_gate", "fk_ot2_sig",     "fk_ot2_gate",     "dup_sig",
           "dup_shared",   "dup_dphi",          "dup_dz",      "dup_merge",      "dup_noshare_eta", "dup_deta",
