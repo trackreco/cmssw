@@ -69,14 +69,16 @@ private:
   edm::EDPutTokenT<TrajectorySeedCollection> beamlineSeedPutToken_;
 };
 
-std::unique_ptr<mkfitseedclf::XGBoostEvaluator> MkFitSeedClassifier::initializeGlobalCache(const edm::ParameterSet& iConfig) {
+std::unique_ptr<mkfitseedclf::XGBoostEvaluator> MkFitSeedClassifier::initializeGlobalCache(
+    const edm::ParameterSet& iConfig) {
   // a path to the file, or one relative to the CMSSW search path (as a FileInPath)
   const std::string model = iConfig.getParameter<std::string>("model");
   const std::string path = std::filesystem::is_regular_file(model) ? model : edm::FileInPath(model).fullPath();
   auto xgb = std::make_unique<mkfitseedclf::XGBoostEvaluator>(path);
   if (xgb->numFeatures() != mkfitseedclf::kNModelFeatures)
-    throw cms::Exception("Configuration") << "MkFitSeedClassifier: the model " << path << " takes " << xgb->numFeatures()
-                                          << " features, the seed features are " << mkfitseedclf::kNModelFeatures;
+    throw cms::Exception("Configuration")
+        << "MkFitSeedClassifier: the model " << path << " takes " << xgb->numFeatures()
+        << " features, the seed features are " << mkfitseedclf::kNModelFeatures;
   edm::LogInfo("MkFitSeedClassifier") << "model " << path << ": " << xgb->numTrees() << " trees, " << xgb->objective();
   return xgb;
 }
@@ -105,15 +107,18 @@ void MkFitSeedClassifier::fillDescriptions(edm::ConfigurationDescriptions& descr
   edm::ParameterSetDescription desc;
   desc.add<edm::InputTag>("seeds", edm::InputTag{"hltMkFitSeederSeeds"})->setComment("The seeds to filter");
   desc.add<edm::InputTag>("mkFitSeeds", edm::InputTag{"hltMkFitSeederSeeds"})
-      ->setComment("The mkFit seeds one to one with 'seeds' (MkFitSeedWrapper of MkFitTrajectorySeedConverter), for "
-                   "the features mk_chi2, mk_fake, mk_clean, mk_namb");
+      ->setComment(
+          "The mkFit seeds one to one with 'seeds' (MkFitSeedWrapper of MkFitTrajectorySeedConverter), for "
+          "the features mk_chi2, mk_fake, mk_clean, mk_namb");
   desc.add<edm::InputTag>("beamSpot", edm::InputTag{"hltOnlineBeamSpot"});
   desc.add<std::string>("model", "")
-      ->setComment("The xgboost model, Booster.save_model() JSON: a file path, or a path relative to the CMSSW search "
-                   "path");
+      ->setComment(
+          "The xgboost model, Booster.save_model() JSON: a file path, or a path relative to the CMSSW search "
+          "path");
   desc.add<edm::InputTag>("beamlineSeeds", edm::InputTag{})
-      ->setComment("If set: seeds one to one with 'seeds' (MkFitTrajectorySeedConverter 'beamline'), of which the same "
-                   "ones are put out ('beamline'). The scores are computed from 'seeds' only.");
+      ->setComment(
+          "If set: seeds one to one with 'seeds' (MkFitTrajectorySeedConverter 'beamline'), of which the same "
+          "ones are put out ('beamline'). The scores are computed from 'seeds' only.");
   desc.add<double>("threshold", 0.)->setComment("A seed is kept when its score >= threshold; 0 keeps all");
   desc.add<bool>("saveFeatures", false)
       ->setComment("Also put out the model's inputs, 41 per input seed, row by row ('features')");

@@ -97,8 +97,9 @@ void MkFitSeederProducer::fillDescriptions(edm::ConfigurationDescriptions& descr
       ->setComment("The seeder's configuration (mkfit::SeederConfig, MkFitSeederConfigESProducer)");
   desc.add<std::string>("algorithm", "initialStep")->setComment("The track algorithm the seeds are given");
   desc.add<bool>("beamlineSeeds", false)
-      ->setComment("Also put out ('beamline') the same seeds, in the same order, with the state of the inward fit "
-                   "(mkfit::seeder_beamline_states()): for consumers that take the seed's state to the beam line");
+      ->setComment(
+          "Also put out ('beamline') the same seeds, in the same order, with the state of the inward fit "
+          "(mkfit::seeder_beamline_states()): for consumers that take the seed's state to the beam line");
   desc.add("maxNSeeds", 500000U)->setComment("An event with more seeds gets none, with an error message");
   descriptions.addWithDefaultLabel(desc);
 }

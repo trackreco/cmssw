@@ -10,11 +10,8 @@
 
 namespace mkfit {
 
-  int seeder_extend_seeds(const SeederConfig &cfg,
-                          const SeedHitSource &src,
-                          const TrackerInfo &ti,
-                          TrackVec &seeds,
-                          int *n_hits_added) {
+  int seeder_extend_seeds(
+      const SeederConfig &cfg, const SeedHitSource &src, const TrackerInfo &ti, TrackVec &seeds, int *n_hits_added) {
     if (n_hits_added)
       *n_hits_added = 0;
     if (cfg.ext_ot <= 0 || seeds.empty())
@@ -55,7 +52,8 @@ namespace mkfit {
         if (h.index < 0)
           continue;
         // the pixel barrel and OT1-P; with ext_any also the pixel discs (16-27, 38-49)
-        barrel &= h.layer <= 4 || (cfg.ext_any && ((h.layer >= 16 && h.layer <= 27) || (h.layer >= 38 && h.layer <= 49)));
+        barrel &=
+            h.layer <= 4 || (cfg.ext_any && ((h.layer >= 16 && h.layer <= 27) || (h.layer >= 38 && h.layer <= 49)));
         hv.push_back(h);
       }
       if (!barrel || hv.size() < 3 || std::abs(1.f / std::tan(t.theta())) >= cot_max)
@@ -86,8 +84,8 @@ namespace mkfit {
         float best = sig2;
         int kb = -1;
         auto scan = [&](float lo, float hi) {
-          auto it = std::lower_bound(
-              lh[j].begin(), lh[j].end(), lo, [](const PhiHit &h, float v) { return h.phi < v; });
+          auto it =
+              std::lower_bound(lh[j].begin(), lh[j].end(), lo, [](const PhiHit &h, float v) { return h.phi < v; });
           for (; it != lh[j].end() && it->phi <= hi; ++it) {
             const Hit &h = hit_of(l, it->idx);
             float px, py, qp, s3;
