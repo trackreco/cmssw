@@ -1,6 +1,6 @@
 // MkFitSeedClassifier: a seed classifier (an xgboost model) applied as a filter of TrajectorySeeds, the mkFit seeder's
-// seeds before they go to LST under phase2MkSeeder (hltMkFitSeederSeeds -> hltMkFitSeederSeedsClassified ->
-// hltInputLST.pixelSeeds). The model, RecoTracker/MkFit/data/mkfit-phase2-seed-classifier.json, was trained outside
+// seeds before they go to LST under phase2Pixie (hltPixieSeeds -> hltPixieSeedsClassified ->
+// hltInputLST.pixelSeeds). The model, RecoTracker/MkFit/data/mkfit-phase2-pixie-classifier.json, was trained outside
 // CMSSW on these features of the seeder's seeds in ttbar and QCD PU200, with true seeds weighted by one over their
 // particle's number of seeds.
 //
@@ -105,8 +105,8 @@ MkFitSeedClassifier::MkFitSeedClassifier(const edm::ParameterSet& iConfig, const
 
 void MkFitSeedClassifier::fillDescriptions(edm::ConfigurationDescriptions& descriptions) {
   edm::ParameterSetDescription desc;
-  desc.add<edm::InputTag>("seeds", edm::InputTag{"hltMkFitSeederSeeds"})->setComment("The seeds to filter");
-  desc.add<edm::InputTag>("mkFitSeeds", edm::InputTag{"hltMkFitSeederSeeds"})
+  desc.add<edm::InputTag>("seeds", edm::InputTag{"hltPixieSeeds"})->setComment("The seeds to filter");
+  desc.add<edm::InputTag>("mkFitSeeds", edm::InputTag{"hltPixieSeeds"})
       ->setComment(
           "The mkFit seeds one to one with 'seeds' (MkFitSeedWrapper of MkFitTrajectorySeedConverter), for "
           "the features mk_chi2, mk_fake, mk_clean, mk_namb");
