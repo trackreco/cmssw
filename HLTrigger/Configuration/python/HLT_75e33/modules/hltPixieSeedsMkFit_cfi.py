@@ -1,7 +1,7 @@
 import FWCore.ParameterSet.Config as cms
 
-# mkFit seeder: mkFit seeds from all pixel and outer-tracker hits (phase2Pixie)
-hltPixieSeedsMkFit = cms.EDProducer("MkFitSeederProducer",
+# pixie: mkFit seeds from all pixel and outer-tracker hits (phase2Pixie)
+hltPixieSeedsMkFit = cms.EDProducer("MkFitPixieProducer",
     pixelHits = cms.InputTag("hltMkFitSiPixelHits"),
     stripHits = cms.InputTag("hltMkFitSiPhase2Hits"),
     beamSpot = cms.InputTag("hltOnlineBeamSpot"),

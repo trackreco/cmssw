@@ -1,12 +1,12 @@
-#ifndef RecoTracker_MkFitCore_interface_MkSeeder_h
-#define RecoTracker_MkFitCore_interface_MkSeeder_h
+#ifndef RecoTracker_MkFitCore_interface_Pixie_h
+#define RecoTracker_MkFitCore_interface_Pixie_h
 
-// MkSeeder: the mkFit seeder's driver, as MkBuilder is the track finding's.
-// Per event it fills the seeder's layers (fill), runs the feed-forward chain on
+// QuadFinder: pixie's driver, as MkBuilder is the track finding's.
+// Per event it fills pixie's layers (fill), runs the feed-forward chain on
 // both z sides (find) and removes quads that share hits with a better one
 // (clean).
 //
-// Two ways to set it up. configure() builds everything from a SeederConfig (the
+// Two ways to set it up. configure() builds everything from a PixieConfig (the
 // two SeedChains, the layers, the envelopes, the gap map, the finders' fake cuts)
 // and seed() then runs a whole event: this is the path CMSSW takes. Or the caller
 // sets up the two passes itself and hands them to setup(), the finders' fake cuts
@@ -14,7 +14,7 @@
 // clean() (the standalone research driver).
 
 #include "RecoTracker/MkFitCore/interface/SeedStructures.h"
-#include "RecoTracker/MkFitCore/interface/SeederConfig.h"
+#include "RecoTracker/MkFitCore/interface/PixieConfig.h"
 #include "RecoTracker/MkFitCore/interface/Track.h"
 #include "RecoTracker/MkFitCore/interface/radix_sort.h"
 
@@ -31,46 +31,46 @@ namespace mkfit::pixie {
   class SeedLayerEnvelopes;
   class SensorGapMap;
 
-  // Per-seed quality from the seeder, indexed by seed label: the seeder labels its seeds by quad index, and a found
+  // Per-seed quality from pixie, indexed by seed label: pixie labels its seeds by quad index, and a found
   // track carries its seed's label. The defaults mean "unknown".
   struct SeedQuality {
-    float clean_score = -1;  // the seeder's cleaning score
-    float fake_score = -1;   // the seeder's fake score
-    int n_amb = 0;           // quads the seeder dropped for sharing >= 3 hits with this one
+    float clean_score = -1;  // pixie's cleaning score
+    float fake_score = -1;   // pixie's fake score
+    int n_amb = 0;           // quads pixie dropped for sharing >= 3 hits with this one
   };
 
-  // One quad kept by MkSeeder::seed(): its layers and hit indices (into the HitVec each layer's hits come
+  // One quad kept by QuadFinder::seed(): its layers and hit indices (into the HitVec each layer's hits come
   // from), the cleaning score, the fake score, and the quads the cleaning dropped for sharing hits with it.
-  struct SeederQuad {
+  struct Quad {
     std::array<int, 4> layers;
     SeedQuad hits;
     float score, fake_score;
     int n_amb;
   };
 
-  // The seed fit's failures, per call of seeder_make_seeds()
+  // The seed fit's failures, per call of make_seeds()
   struct SeedFitCounters {
     int n_bad_helix = 0;  // no helix through the quad
     int n_fail = 0;       // a failed propagation or update, a non-finite or negative variance, or, with
-                          // SeederConfig::Fit::neg_chi2, a negative chi2 increment
+                          // PixieConfig::Fit::neg_chi2, a negative chi2 increment
     int n_neg_chi2 = 0;   // the fits with a negative chi2 increment at any hit, failed or not
     int n_neg_pos = 0;    // position variances in [-1e-6, 0] cm^2 at the last hit: float rounding, kept
   };
 
-  // The seeds of the quads (SeederConfig::Fit): per quad a Track with the fitted state at its last hit, its
+  // The seeds of the quads (PixieConfig::Fit): per quad a Track with the fitted state at its last hit, its
   // four hits, the quad's index as the label and track_algo as the algorithm. A quad without a helix or
   // with a failed fit gets no seed, so the labels can have gaps. quality, if given: per quad, i.e. by
-  // label, the SeedQuality (above). The hits are looked up in src as the seeder took them.
-  void seeder_make_seeds(const SeederConfig::Fit &fit,
-                         const std::vector<SeederQuad> &quads,
-                         const SeedHitSource &src,
-                         const TrackerInfo &ti,
-                         int track_algo,
-                         TrackVec &out,
-                         std::vector<SeedQuality> *quality = nullptr,
-                         SeedFitCounters *counters = nullptr);
+  // label, the SeedQuality (above). The hits are looked up in src as pixie took them.
+  void make_seeds(const PixieConfig::Fit &fit,
+                  const std::vector<Quad> &quads,
+                  const SeedHitSource &src,
+                  const TrackerInfo &ti,
+                  int track_algo,
+                  TrackVec &out,
+                  std::vector<SeedQuality> *quality = nullptr,
+                  SeedFitCounters *counters = nullptr);
 
-  // The duplicate cleaning of the seeds of seeder_make_seeds() (SeederConfig::dup_sig): removes from seeds, in
+  // The duplicate cleaning of the seeds of make_seeds() (PixieConfig::dup_sig): removes from seeds, in
   // place and keeping the order, each seed whose helix is compatible with a better kept seed sharing >= dup_shared
   // hits with it. quality: per quad, i.e. by the seeds' labels. Returns the number of seeds removed; none when
   // dup_sig <= 0.
@@ -79,71 +79,71 @@ namespace mkfit::pixie {
   // second hit on a module it has a hit on; 2: not a second hit on a layer; at most Track::Status::kMaxSeedHits
   // hits), ordered by distance
   // from the origin, and the kept seed is
-  // refitted with them (seeder_refit_seeds); a failed refit leaves it as it was.
+  // refitted with them (refit_seeds); a failed refit leaves it as it was.
   // dup_inner: the helices come from the seeds' inward fits, at their first hits.
-  // mrg.share (with eoh, the seeder's binned layers of this event, MkSeeder::hits(), for the merged-cluster tags): a
+  // mrg.share (with eoh, pixie's binned layers of this event, QuadFinder::hits(), for the merged-cluster tags): a
   // hit with tag bit 0 and bit 1 or 2 is not a shared hit.
-  int seeder_clean_duplicates(const SeederConfig &cfg,
-                              const SeedHitSource &src,
-                              const TrackerInfo &ti,
-                              TrackVec &seeds,
-                              const std::vector<SeedQuality> &quality,
-                              int *n_merged = nullptr,
-                              const SeedEventOfHits *eoh = nullptr);
+  int clean_duplicates(const PixieConfig &cfg,
+                       const SeedHitSource &src,
+                       const TrackerInfo &ti,
+                       TrackVec &seeds,
+                       const std::vector<SeedQuality> &quality,
+                       int *n_merged = nullptr,
+                       const SeedEventOfHits *eoh = nullptr);
 
-  // The outward extension of barrel seeds into OT1-P, OT2-P and OT3-P (SeederConfig::ext_ot): adds the hits in
+  // The outward extension of barrel seeds into OT1-P, OT2-P and OT3-P (PixieConfig::ext_ot): adds the hits in
   // place and refits the extended seeds. Returns the number of seeds extended; n_hits_added, if given, the hits.
-  int seeder_extend_seeds(const SeederConfig &cfg,
-                          const SeedHitSource &src,
-                          const TrackerInfo &ti,
-                          TrackVec &seeds,
-                          int *n_hits_added = nullptr);
+  int extend_seeds(const PixieConfig &cfg,
+                   const SeedHitSource &src,
+                   const TrackerInfo &ti,
+                   TrackVec &seeds,
+                   int *n_hits_added = nullptr);
 
-  // The pixel fill of the seeds (SeederConfig::pix_fill), after seeder_extend_seeds(): adds pixel hits along each
-  // seed's circle in place, fetched from eoh (the seeder's binned layers of this event, MkSeeder::hits()), and
+  // The pixel fill of the seeds (PixieConfig::pix_fill), after extend_seeds(): adds pixel hits along each
+  // seed's circle in place, fetched from eoh (pixie's binned layers of this event, QuadFinder::hits()), and
   // refits the seeds that gained hits. Returns the number of seeds filled; n_hits_added, if given, the hits.
-  int seeder_fill_pixels(const SeederConfig &cfg,
-                         const SeedHitSource &src,
-                         const TrackerInfo &ti,
-                         const SeedEventOfHits &eoh,
-                         TrackVec &seeds,
-                         int *n_hits_added = nullptr);
+  int fill_pixels(const PixieConfig &cfg,
+                  const SeedHitSource &src,
+                  const TrackerInfo &ti,
+                  const SeedEventOfHits &eoh,
+                  TrackVec &seeds,
+                  int *n_hits_added = nullptr);
 
-  // The outlier removal (SeederConfig::refit_out_pt), after seeder_fill_pixels(): drops from each selected seed the hit
+  // The outlier removal (PixieConfig::refit_out_pt), after fill_pixels(): drops from each selected seed the hit
   // whose removal lowers its chi2 most, by more than refit_out_chi2, and refits it, at most refit_out_n times. Returns
   // the number of hits dropped; n_selected, if given, the seeds tested.
-  int seeder_drop_outliers(const SeederConfig &cfg,
-                           const SeedHitSource &src,
-                           const TrackerInfo &ti,
-                           TrackVec &seeds,
-                           int *n_selected = nullptr);
+  int drop_outliers(const PixieConfig &cfg,
+                    const SeedHitSource &src,
+                    const TrackerInfo &ti,
+                    TrackVec &seeds,
+                    int *n_selected = nullptr);
 
-  // The state of each seed for a consumer that takes it to the beam line (SeederConfig::Fit::beamline_state, a test
+  // The state of each seed for a consumer that takes it to the beam line (PixieConfig::Fit::beamline_state, a test
   // for the phase-2 HLT): the inward fit over the seed's hits, from its state at the last hit with the covariance
   // times fit.bl_err_rescale, and its state at the first hit propagated without material onto the last hit's module
   // plane. With at_first_hit the state stays on the first hit's module plane, for a consumer that carries it out in
   // the field of its way back (MkFitTrajectorySeedConverter). A seed whose fit or propagation fails keeps its state.
   // Does nothing when fit.beamline_state is 0.
-  void seeder_beamline_states(const SeederConfig::Fit &fit,
-                              const SeedHitSource &src,
-                              const TrackerInfo &ti,
-                              TrackVec &seeds,
-                              SeedFitCounters *counters = nullptr,
-                              bool at_first_hit = false);
+  void beamline_states(const PixieConfig::Fit &fit,
+                       const SeedHitSource &src,
+                       const TrackerInfo &ti,
+                       TrackVec &seeds,
+                       SeedFitCounters *counters = nullptr,
+                       bool at_first_hit = false);
 
-  // The fit of seeds[which[i]] with the hits hits[i] (in fit order), as seeder_make_seeds() fits a quad. A seed
+  // The fit of seeds[which[i]] with the hits hits[i] (in fit order), as make_seeds() fits a quad. A seed
   // whose fit fails is left as it was.
-  void seeder_refit_seeds(const SeederConfig::Fit &fit,
-                          const SeedHitSource &src,
-                          const TrackerInfo &ti,
-                          TrackVec &seeds,
-                          const std::vector<int> &which,
-                          const std::vector<std::vector<HitOnTrack>> &hits,
-                          SeedFitCounters *counters = nullptr);
+  void refit_seeds(const PixieConfig::Fit &fit,
+                   const SeedHitSource &src,
+                   const TrackerInfo &ti,
+                   TrackVec &seeds,
+                   const std::vector<int> &which,
+                   const std::vector<std::vector<HitOnTrack>> &hits,
+                   SeedFitCounters *counters = nullptr);
 
-  // The options of MkSeeder::clean() beyond min_shared. dedup_mrg (SeederConfig::Merged::dedup): the shared hits
+  // The options of QuadFinder::clean() beyond min_shared. dedup_mrg (PixieConfig::Merged::dedup): the shared hits
   // that are tagged as merged-cluster candidates count as one shared hit in total, with the tags of the last fill(),
-  // which must have taken the same hits; 0: off. hpt_shared > 0 (SeederConfig::dedup_hpt): two quads whose pTs, from
+  // which must have taken the same hits; 0: off. hpt_shared > 0 (PixieConfig::dedup_hpt): two quads whose pTs, from
   // the circle through their first, third and fourth hit, are both >= hpt_pt (GeV) need hpt_shared shared hits.
   struct SeedCleanOptions {
     int dedup_mrg = 0;
@@ -151,24 +151,24 @@ namespace mkfit::pixie {
     float hpt_pt = 10;
   };
 
-  class MkSeeder {
+  class QuadFinder {
   public:
-    MkSeeder();
-    ~MkSeeder();
+    QuadFinder();
+    ~QuadFinder();
 
     // the two passes: plus for the +z side, minus for the -z side
     void setup(SeedChain &plus, SeedChain &minus);
 
-    // Builds the seeder from cfg, as seedsurf builds it from its options: the patterns (+z disc ones also
+    // Builds pixie from cfg, as seedsurf builds it from its options: the patterns (+z disc ones also
     // mirrored to -z), the layers they and the chain use, the envelopes, the two chains with the patterns'
-    // window tables, the gap map, and the finders' fake cuts. ti must outlive the seeder.
-    void configure(const SeederConfig &cfg, const TrackerInfo &ti);
-    const SeederConfig &config() const { return m_cfg; }
+    // window tables, the gap map, and the finders' fake cuts. ti must outlive this QuadFinder.
+    void configure(const PixieConfig &cfg, const TrackerInfo &ti);
+    const PixieConfig &config() const { return m_cfg; }
 
     // A whole event, after configure(): fill, find, the quads ordered by pattern (the configured order, each
     // pattern followed by its mirror; within a pattern as found), the cleaning with cfg.dedup, and the kept
     // quads in that order.
-    void seed(const SeedHitSource &src, const BeamSpot &bs, std::vector<SeederQuad> &out, SeedCounters &cnt);
+    void seed(const SeedHitSource &src, const BeamSpot &bs, std::vector<Quad> &out, SeedCounters &cnt);
 
     SeedEventOfHits &hits() { return m_hits; }
     const SeedEventOfHits &hits() const { return m_hits; }
@@ -176,7 +176,7 @@ namespace mkfit::pixie {
     SeedChainFinder &finder(int side) { return *m_finder[side]; }
 
     // layer_hits: the event's HitVecs, indexed by mkFit layer id; bs: the event's beam spot, the origin
-    // of the seeder's transverse coordinates
+    // of pixie's transverse coordinates
     void fill(const std::vector<HitVec> &layer_hits, const BeamSpot &bs);
     // the same with each layer's hits by index into an external HitVec (SeedLayerHits; CMSSW)
     void fill(const SeedHitSource &src, const BeamSpot &bs);
@@ -218,7 +218,7 @@ namespace mkfit::pixie {
     std::unique_ptr<SeedChainFinder> m_finder[2];
 
     // configure()'s own configuration objects
-    SeederConfig m_cfg;
+    PixieConfig m_cfg;
     std::unique_ptr<SeedLayerEnvelopes> m_env;
     std::unique_ptr<SensorGapMap> m_gap;
     std::unique_ptr<SeedChain> m_chain[2];

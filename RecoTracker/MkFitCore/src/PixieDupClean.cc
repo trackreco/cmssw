@@ -1,7 +1,7 @@
-// The duplicate cleaning of the seeder's fitted seeds (seeder_clean_duplicates(), MkSeeder.h), after Patatrack's
+// The duplicate cleaning of pixie's fitted seeds (clean_duplicates(), Pixie.h), after Patatrack's
 // duplicate remover: two seeds that share a hit and have compatible helices are taken for one particle.
 
-#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
+#include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/Config.h"
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"
 
@@ -18,7 +18,7 @@ namespace mkfit::pixie {
       float eta;
       float v_qpt, v_cot;  // their variances
       int tier;            // outer-tracker hits
-      float score;         // the seeder's cleaning score
+      float score;         // pixie's cleaning score
     };
 
     struct PcaHelix {
@@ -47,25 +47,25 @@ namespace mkfit::pixie {
     }
   }  // namespace
 
-  int seeder_clean_duplicates(const SeederConfig &cfg,
-                              const SeedHitSource &src,
-                              const TrackerInfo &ti,
-                              TrackVec &seeds,
-                              const std::vector<SeedQuality> &quality,
-                              int *n_merged,
-                              const SeedEventOfHits *eoh) {
+  int clean_duplicates(const PixieConfig &cfg,
+                       const SeedHitSource &src,
+                       const TrackerInfo &ti,
+                       TrackVec &seeds,
+                       const std::vector<SeedQuality> &quality,
+                       int *n_merged,
+                       const SeedEventOfHits *eoh) {
     if (n_merged)
       *n_merged = 0;
     if (cfg.dup_sig <= 0 || seeds.empty())
       return 0;
     const int n = seeds.size();
-    // dup_inner: each seed's state at its first hit, from the inward fit over its hits (seeder_beamline_states())
+    // dup_inner: each seed's state at its first hit, from the inward fit over its hits (beamline_states())
     TrackVec inner;
     if (cfg.dup_inner) {
       inner = seeds;
-      SeederConfig::Fit fit = cfg.fit;
+      PixieConfig::Fit fit = cfg.fit;
       fit.beamline_state = 1;
-      seeder_beamline_states(fit, src, ti, inner, nullptr, true);
+      beamline_states(fit, src, ti, inner, nullptr, true);
     }
     std::vector<DupPar> P(n);
     for (int i = 0; i < n; ++i) {
@@ -236,7 +236,7 @@ namespace mkfit::pixie {
       }
       which.resize(w);
       hits.resize(w);
-      seeder_refit_seeds(cfg.fit, src, ti, seeds, which, hits);
+      refit_seeds(cfg.fit, src, ti, seeds, which, hits);
       if (n_merged)
         *n_merged = w;
     }

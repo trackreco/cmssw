@@ -1,12 +1,12 @@
-// MkFitSeedClassifier: a seed classifier (an xgboost model) applied as a filter of TrajectorySeeds, the mkFit seeder's
+// MkFitPixieSeedClassifier: a seed classifier (an xgboost model) applied as a filter of TrajectorySeeds, pixie's
 // seeds before they go to LST under phase2Pixie (hltPixieSeeds -> hltPixieSeedsClassified ->
 // hltInputLST.pixelSeeds). The model, RecoTracker/MkFit/data/mkfit-phase2-pixie-classifier.json, was trained outside
-// CMSSW on these features of the seeder's seeds in ttbar and QCD PU200, with true seeds weighted by one over their
+// CMSSW on these features of pixie's seeds in ttbar and QCD PU200, with true seeds weighted by one over their
 // particle's number of seeds.
 //
 // The features are computed by mkfitseedclf::SeedFeatureCalc and put in the model's order by
 // mkfitseedclf::modelInputs() (eta as |eta|). They include
-// the mkFit seeder's chi2 and SeedQuality, from the MkFitSeedWrapper that MkFitTrajectorySeedConverter puts out next
+// pixie's chi2 and SeedQuality, from the MkFitSeedWrapper that MkFitTrajectorySeedConverter puts out next
 // to the TrajectorySeeds, one to one; it is not persistent, so this runs in the job that makes the seeds.
 //
 // The model is the JSON of xgboost's Booster.save_model(), evaluated by mkfitseedclf::XGBoostEvaluator, read once per
@@ -43,9 +43,9 @@
 #include <string>
 #include <vector>
 
-class MkFitSeedClassifier : public edm::stream::EDProducer<edm::GlobalCache<mkfitseedclf::XGBoostEvaluator>> {
+class MkFitPixieSeedClassifier : public edm::stream::EDProducer<edm::GlobalCache<mkfitseedclf::XGBoostEvaluator>> {
 public:
-  MkFitSeedClassifier(const edm::ParameterSet& iConfig, const mkfitseedclf::XGBoostEvaluator* model);
+  MkFitPixieSeedClassifier(const edm::ParameterSet& iConfig, const mkfitseedclf::XGBoostEvaluator* model);
 
   static std::unique_ptr<mkfitseedclf::XGBoostEvaluator> initializeGlobalCache(const edm::ParameterSet& iConfig);
   static void globalEndJob(const mkfitseedclf::XGBoostEvaluator*) {}
@@ -69,7 +69,7 @@ private:
   edm::EDPutTokenT<TrajectorySeedCollection> beamlineSeedPutToken_;
 };
 
-std::unique_ptr<mkfitseedclf::XGBoostEvaluator> MkFitSeedClassifier::initializeGlobalCache(
+std::unique_ptr<mkfitseedclf::XGBoostEvaluator> MkFitPixieSeedClassifier::initializeGlobalCache(
     const edm::ParameterSet& iConfig) {
   // a path to the file, or one relative to the CMSSW search path (as a FileInPath)
   const std::string model = iConfig.getParameter<std::string>("model");
@@ -77,13 +77,15 @@ std::unique_ptr<mkfitseedclf::XGBoostEvaluator> MkFitSeedClassifier::initializeG
   auto xgb = std::make_unique<mkfitseedclf::XGBoostEvaluator>(path);
   if (xgb->numFeatures() != mkfitseedclf::kNModelFeatures)
     throw cms::Exception("Configuration")
-        << "MkFitSeedClassifier: the model " << path << " takes " << xgb->numFeatures()
+        << "MkFitPixieSeedClassifier: the model " << path << " takes " << xgb->numFeatures()
         << " features, the seed features are " << mkfitseedclf::kNModelFeatures;
-  edm::LogInfo("MkFitSeedClassifier") << "model " << path << ": " << xgb->numTrees() << " trees, " << xgb->objective();
+  edm::LogInfo("MkFitPixieSeedClassifier")
+      << "model " << path << ": " << xgb->numTrees() << " trees, " << xgb->objective();
   return xgb;
 }
 
-MkFitSeedClassifier::MkFitSeedClassifier(const edm::ParameterSet& iConfig, const mkfitseedclf::XGBoostEvaluator*)
+MkFitPixieSeedClassifier::MkFitPixieSeedClassifier(const edm::ParameterSet& iConfig,
+                                                   const mkfitseedclf::XGBoostEvaluator*)
     : seedToken_{consumes(iConfig.getParameter<edm::InputTag>("seeds"))},
       mkFitSeedToken_{consumes(iConfig.getParameter<edm::InputTag>("mkFitSeeds"))},
       beamSpotToken_{consumes(iConfig.getParameter<edm::InputTag>("beamSpot"))},
@@ -103,7 +105,7 @@ MkFitSeedClassifier::MkFitSeedClassifier(const edm::ParameterSet& iConfig, const
   }
 }
 
-void MkFitSeedClassifier::fillDescriptions(edm::ConfigurationDescriptions& descriptions) {
+void MkFitPixieSeedClassifier::fillDescriptions(edm::ConfigurationDescriptions& descriptions) {
   edm::ParameterSetDescription desc;
   desc.add<edm::InputTag>("seeds", edm::InputTag{"hltPixieSeeds"})->setComment("The seeds to filter");
   desc.add<edm::InputTag>("mkFitSeeds", edm::InputTag{"hltPixieSeeds"})
@@ -125,7 +127,7 @@ void MkFitSeedClassifier::fillDescriptions(edm::ConfigurationDescriptions& descr
   descriptions.addWithDefaultLabel(desc);
 }
 
-void MkFitSeedClassifier::produce(edm::Event& iEvent, const edm::EventSetup& iSetup) {
+void MkFitPixieSeedClassifier::produce(edm::Event& iEvent, const edm::EventSetup& iSetup) {
   const auto& seeds = iEvent.get(seedToken_);
   const auto& mk = iEvent.get(mkFitSeedToken_);
   const auto& bs = iEvent.get(beamSpotToken_);
@@ -159,8 +161,8 @@ void MkFitSeedClassifier::produce(edm::Event& iEvent, const edm::EventSetup& iSe
   if (!beamlineSeedToken_.isUninitialized()) {
     const auto& beamlineSeeds = iEvent.get(beamlineSeedToken_);
     if (beamlineSeeds.size() != nSeeds)
-      throw cms::Exception("LogicError") << "MkFitSeedClassifier: " << beamlineSeeds.size() << " beam-line seeds for "
-                                         << nSeeds << " seeds";
+      throw cms::Exception("LogicError") << "MkFitPixieSeedClassifier: " << beamlineSeeds.size()
+                                         << " beam-line seeds for " << nSeeds << " seeds";
     TrajectorySeedCollection selectedBeamline;
     selectedBeamline.reserve(selected.size());
     for (unsigned int i = 0; i < nSeeds; ++i)
@@ -168,7 +170,7 @@ void MkFitSeedClassifier::produce(edm::Event& iEvent, const edm::EventSetup& iSe
         selectedBeamline.push_back(beamlineSeeds[i]);
     iEvent.emplace(beamlineSeedPutToken_, std::move(selectedBeamline));
   }
-  LogDebug("MkFitSeedClassifier") << nSeeds << " seeds, " << selected.size() << " kept at score >= " << threshold_;
+  LogDebug("MkFitPixieSeedClassifier") << nSeeds << " seeds, " << selected.size() << " kept at score >= " << threshold_;
 
   iEvent.emplace(seedPutToken_, std::move(selected));
   iEvent.emplace(scorePutToken_, std::move(scores));
@@ -176,4 +178,4 @@ void MkFitSeedClassifier::produce(edm::Event& iEvent, const edm::EventSetup& iSe
     iEvent.emplace(featurePutToken_, std::move(features));
 }
 
-DEFINE_FWK_MODULE(MkFitSeedClassifier);
+DEFINE_FWK_MODULE(MkFitPixieSeedClassifier);

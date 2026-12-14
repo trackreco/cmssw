@@ -119,7 +119,7 @@ from Configuration.ProcessModifiers.trackingMkFitFit_cff import trackingMkFitFit
 trackingMkFitFit.toReplaceWith(HLTInitialStepSequence, _HLTInitialStepSequenceMkFitFit)
 
 
-# the mkFit hit conversion, the seeder and the seed classifier run in HLTPhase2PixelTracksAndVerticesSequence (their
+# the mkFit hit conversion, pixie and the seed classifier run in HLTPhase2PixelTracksAndVerticesSequence (their
 # seeds feed the pixel vertices)
 _HLTInitialStepSequencePixie = cms.Sequence(
     hltInputLST

@@ -1,4 +1,4 @@
-#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
+#include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/SeedChain.h"
 #include "RecoTracker/MkFitCore/interface/SensorGapMap.h"
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"
@@ -11,25 +11,25 @@
 
 namespace mkfit::pixie {
 
-  MkSeeder::MkSeeder() {
+  QuadFinder::QuadFinder() {
     m_finder[0] = std::make_unique<SeedChainFinder>();
     m_finder[1] = std::make_unique<SeedChainFinder>();
   }
 
-  MkSeeder::~MkSeeder() = default;
+  QuadFinder::~QuadFinder() = default;
 
-  void MkSeeder::setup(SeedChain &plus, SeedChain &minus) {
+  void QuadFinder::setup(SeedChain &plus, SeedChain &minus) {
     m_finder[0]->setup(plus);
     m_finder[1]->setup(minus);
   }
 
-  void MkSeeder::configure(const SeederConfig &cfg, const TrackerInfo &ti) {
+  void QuadFinder::configure(const PixieConfig &cfg, const TrackerInfo &ti) {
     m_cfg = cfg;
     // the patterns, each followed by its mirror if it has +z discs; the mirror keeps the windows
-    std::vector<SeederConfig::Pattern> pats;
-    for (const SeederConfig::Pattern &p : cfg.patterns) {
+    std::vector<PixieConfig::Pattern> pats;
+    for (const PixieConfig::Pattern &p : cfg.patterns) {
       pats.push_back(p);
-      SeederConfig::Pattern m = p;
+      PixieConfig::Pattern m = p;
       bool has = false;
       for (int &l : m.layers)
         if (l >= 16 && l <= 27)
@@ -39,16 +39,16 @@ namespace mkfit::pixie {
     }
     m_patterns.clear();
     m_pat_index.clear();
-    for (const SeederConfig::Pattern &p : pats) {
+    for (const PixieConfig::Pattern &p : pats) {
       m_pat_index.insert({p.layers, (int)m_patterns.size()});
       m_patterns.push_back(p.layers);
     }
     // the layers: the patterns', then every one the chain can visit; OT1-P and OT2-P for the OT2 check
-    for (const SeederConfig::Pattern &p : pats)
+    for (const PixieConfig::Pattern &p : pats)
       for (int l : p.layers)
         m_hits.add_layer(l, ti[l], ti[l].is_barrel() ? 2.0 : 1.0);
     std::set<int> have;
-    for (const SeederConfig::Pattern &p : pats)
+    for (const PixieConfig::Pattern &p : pats)
       for (int l : p.layers)
         have.insert(l);
     for (int l : {0, 1, 2, 3})
@@ -82,13 +82,13 @@ namespace mkfit::pixie {
     P.pt_min = cfg.pt_min, P.d0_max = cfg.d0_max, P.zv = cfg.zv, P.marg_b = cfg.marg_b;
     P.phi_c = cfg.phi_c, P.q_c = cfg.q_c, P.phi_d = cfg.phi_d, P.q_d = cfg.q_d;
     const double ws = cfg.win_scale;
-    auto params_of = [&](const SeederConfig::Pattern &p) {
+    auto params_of = [&](const PixieConfig::Pattern &p) {
       SeedingParams Q = P;
       if (p.win[0] >= 0)
         Q.phi_c = p.win[0], Q.q_c = p.win[1], Q.phi_d = p.win[2], Q.q_d = p.win[3];
       Q.b_phi_d = p.bwin[0], Q.b_q_d = p.bwin[1];
       Q.s_ref = p.sref;
-      for (const SeederConfig::EtaWin &e : p.eta_win) {
+      for (const PixieConfig::EtaWin &e : p.eta_win) {
         SeedingParams::EtaWin w{e.lo, e.hi, e.aphi, e.bphi, e.aq, e.bq};
         w.aphi *= ws, w.bphi *= ws, w.aq *= ws, w.bq *= ws;
         Q.add_eta_win(w);
@@ -113,7 +113,7 @@ namespace mkfit::pixie {
       C.gap_map = m_gap.get();
       C.setup(*m_env, sd == 0 ? 1 : -1, have);
     }
-    for (const SeederConfig::Pattern &p : pats) {
+    for (const PixieConfig::Pattern &p : pats) {
       const SeedingParams Q = params_of(p);
       for (auto &chain : m_chain) {
         SeedChain &C = *chain;
@@ -140,9 +140,9 @@ namespace mkfit::pixie {
       B.ot2_phimin = cfg.ot2_phimin;
       B.fk_ot1 = cfg.fk_ot1, B.fk_ot1_cot = cfg.fk_ot1_eta >= 10 ? 1e30f : std::sinh(cfg.fk_ot1_eta);
       B.fk_ot1_gate = cfg.fk_ot1_gate, B.fk_ot2_sig = cfg.fk_ot2_sig, B.fk_ot2_gate = cfg.fk_ot2_gate;
-      for (const SeederConfig::ShapeWin &w : cfg.shape_win) {
+      for (const PixieConfig::ShapeWin &w : cfg.shape_win) {
         if (w.layer < 0 || w.layer > 3 || w.bin_width <= 0 || w.lo.empty() || w.lo.size() != w.hi.size())
-          throw std::invalid_argument("MkSeeder::configure: bad shape_win for layer " + std::to_string(w.layer));
+          throw std::invalid_argument("QuadFinder::configure: bad shape_win for layer " + std::to_string(w.layer));
         SeedChainFinder::ShapeTab &T = B.shape_[w.layer];
         T.inv_bw = 1.0f / w.bin_width;
         T.lo = w.lo, T.hi = w.hi;
@@ -150,7 +150,7 @@ namespace mkfit::pixie {
     }
   }
 
-  void MkSeeder::seed(const SeedHitSource &src, const BeamSpot &bs, std::vector<SeederQuad> &out, SeedCounters &cnt) {
+  void QuadFinder::seed(const SeedHitSource &src, const BeamSpot &bs, std::vector<Quad> &out, SeedCounters &cnt) {
     out.clear();
     fill(src, bs);
     std::vector<std::pair<std::array<int, 4>, SeedQuad>> cq;
@@ -190,36 +190,36 @@ namespace mkfit::pixie {
         out.push_back({ll[i], qq[i], ss[i], fk[order[i]], amb[i]});
   }
 
-  void MkSeeder::fill(const std::vector<HitVec> &layer_hits, const BeamSpot &bs) { m_hits.fill(layer_hits, bs); }
+  void QuadFinder::fill(const std::vector<HitVec> &layer_hits, const BeamSpot &bs) { m_hits.fill(layer_hits, bs); }
 
-  void MkSeeder::fill(const SeedHitSource &src, const BeamSpot &bs) { m_hits.fill(src, bs); }
+  void QuadFinder::fill(const SeedHitSource &src, const BeamSpot &bs) { m_hits.fill(src, bs); }
 
-  void MkSeeder::find(std::vector<std::pair<std::array<int, 4>, SeedQuad>> &out,
-                      SeedCounters &cnt,
-                      std::vector<float> *scores,
-                      std::vector<float> *fake_scores) {
+  void QuadFinder::find(std::vector<std::pair<std::array<int, 4>, SeedQuad>> &out,
+                        SeedCounters &cnt,
+                        std::vector<float> *scores,
+                        std::vector<float> *fake_scores) {
     SeedChainFinder::run_both(*m_finder[0], *m_finder[1], m_hits.layer_map(), out, cnt, scores, fake_scores);
   }
 
-  void MkSeeder::clean(const std::vector<HitVec> &layer_hits,
-                       const std::vector<std::array<int, 4>> &layers,
-                       const std::vector<SeedQuad> &quads,
-                       const std::vector<float> &scores,
-                       int min_shared,
-                       std::vector<char> &keep,
-                       std::vector<int> *n_dropped,
-                       const SeedCleanOptions &opt) {
+  void QuadFinder::clean(const std::vector<HitVec> &layer_hits,
+                         const std::vector<std::array<int, 4>> &layers,
+                         const std::vector<SeedQuad> &quads,
+                         const std::vector<float> &scores,
+                         int min_shared,
+                         std::vector<char> &keep,
+                         std::vector<int> *n_dropped,
+                         const SeedCleanOptions &opt) {
     clean(seed_hit_source(layer_hits), layers, quads, scores, min_shared, keep, n_dropped, opt);
   }
 
-  void MkSeeder::clean(const SeedHitSource &src,
-                       const std::vector<std::array<int, 4>> &layers,
-                       const std::vector<SeedQuad> &quads,
-                       const std::vector<float> &scores,
-                       int min_shared,
-                       std::vector<char> &keep,
-                       std::vector<int> *n_dropped,
-                       const SeedCleanOptions &opt) {
+  void QuadFinder::clean(const SeedHitSource &src,
+                         const std::vector<std::array<int, 4>> &layers,
+                         const std::vector<SeedQuad> &quads,
+                         const std::vector<float> &scores,
+                         int min_shared,
+                         std::vector<char> &keep,
+                         std::vector<int> *n_dropped,
+                         const SeedCleanOptions &opt) {
     const int nc = quads.size();
     const int dedup_mrg = opt.dedup_mrg;
     keep.assign(nc, 1);

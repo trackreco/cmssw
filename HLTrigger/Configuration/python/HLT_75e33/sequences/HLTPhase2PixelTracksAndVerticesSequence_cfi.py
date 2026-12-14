@@ -116,7 +116,7 @@ _HLTPhase2PixelTracksAndVerticesSequenceCAVectorHitsSerialSync = cms.Sequence(
     HLTPhase2PixelTracksAndVerticesSequenceSerialSync,
     _HLTPhase2PixelTracksAndVerticesSequenceCAVectorHitsSerialSync
 )
-# phase2Pixie: the mkFit seeder and its seed classifier replace the pixel CA; the classified seeds, as tracks
+# phase2Pixie: pixie and its seed classifier replace the pixel CA; the classified seeds, as tracks
 # (hltPhase2PixelTracks), feed the pixel vertices
 from ..sequences.HLTMkFitInputSequence_cfi import *
 from ..modules.hltPixieSeedsMkFit_cfi import *

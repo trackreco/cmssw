@@ -1,7 +1,7 @@
 #include "RecoTracker/MkFit/interface/MkFitSeedWrapper.h"
 
 // mkFit includes
-#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
+#include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/Track.h"
 
 MkFitSeedWrapper::MkFitSeedWrapper() = default;

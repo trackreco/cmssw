@@ -16,7 +16,7 @@ class MkFitSeedWrapper {
 public:
   MkFitSeedWrapper();
   MkFitSeedWrapper(mkfit::TrackVec seeds);
-  // With the mkFit seeder's quality field, by seed label (mkfit::pixie::SeedQuality, MkSeeder.h)
+  // With pixie's quality field, by seed label (mkfit::pixie::SeedQuality, Pixie.h)
   MkFitSeedWrapper(mkfit::TrackVec seeds, std::vector<mkfit::pixie::SeedQuality> quality);
   ~MkFitSeedWrapper();
 
@@ -26,7 +26,7 @@ public:
   MkFitSeedWrapper& operator=(MkFitSeedWrapper&&);
 
   mkfit::TrackVec const& seeds() const { return *seeds_; }
-  // empty unless the seeds come from the mkFit seeder
+  // empty unless the seeds come from pixie
   std::vector<mkfit::pixie::SeedQuality> const& quality() const;
 
 private:

@@ -28,14 +28,14 @@
 #include "RecoTracker/Record/interface/TrackerRecoGeometryRecord.h"
 
 // mkFit includes
-#include "RecoTracker/MkFitCore/interface/MkSeeder.h"
+#include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/Track.h"
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"
 
 #include <cmath>
 #include <vector>
 
-// mkFit seeds (from MkFitSeederProducer) as CMSSW TrajectorySeeds: the seed's hits as the cluster's
+// mkFit seeds (from MkFitPixieProducer) as CMSSW TrajectorySeeds: the seed's hits as the cluster's
 // TrackingRecHits, and its state at the last hit as the seed's starting state, along the momentum.
 //
 // It also puts out the mkFit seeds again, those that could be converted, labelled by their position, so that
@@ -82,7 +82,7 @@ MkFitTrajectorySeedConverter::MkFitTrajectorySeedConverter(edm::ParameterSet con
 
 void MkFitTrajectorySeedConverter::fillDescriptions(edm::ConfigurationDescriptions& descriptions) {
   edm::ParameterSetDescription desc;
-  desc.add("mkFitSeeds", edm::InputTag{"mkFitSeederProducer"})->setComment("The mkFit seeds (MkFitSeedWrapper)");
+  desc.add("mkFitSeeds", edm::InputTag{"mkFitPixieProducer"})->setComment("The mkFit seeds (MkFitSeedWrapper)");
   desc.add("mkFitPixelHits", edm::InputTag{"mkFitSiPixelHits"})
       ->setComment("The pixel hits' TrackingRecHits by cluster index (MkFitClusterIndexToHit)");
   desc.add("mkFitStripHits", edm::InputTag{"mkFitSiPhase2Hits"})
@@ -90,9 +90,9 @@ void MkFitTrajectorySeedConverter::fillDescriptions(edm::ConfigurationDescriptio
   desc.add("mkFitSeedsBeamline", edm::InputTag{})
       ->setComment(
           "If set: the same mkFit seeds, in the same order, with the state for consumers at the beam line "
-          "(MkFitSeederProducer 'beamline'); then also put out their TrajectorySeeds ('beamline'), one to one "
+          "(MkFitPixieProducer 'beamline'); then also put out their TrajectorySeeds ('beamline'), one to one "
           "with the main ones. A seed whose state fails to convert in either is dropped from both. Their "
-          "state is on the first hit's module (MkFitSeederProducer): it is carried onto the last hit's module "
+          "state is on the first hit's module (MkFitPixieProducer): it is carried onto the last hit's module "
           "in a uniform field equal to the field's z component where it crosses that module, the field in "
           "which a consumer takes it from there back to the beam line (TrackFromSeedProducer), so that the "
           "two steps close.");
