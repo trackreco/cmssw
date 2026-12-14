@@ -116,22 +116,22 @@ _HLTPhase2PixelTracksAndVerticesSequenceCAVectorHitsSerialSync = cms.Sequence(
     HLTPhase2PixelTracksAndVerticesSequenceSerialSync,
     _HLTPhase2PixelTracksAndVerticesSequenceCAVectorHitsSerialSync
 )
-# phase2MkSeeder: the mkFit seeder and its seed classifier replace the pixel CA; the classified seeds, as tracks
+# phase2Pixie: the mkFit seeder and its seed classifier replace the pixel CA; the classified seeds, as tracks
 # (hltPhase2PixelTracks), feed the pixel vertices
 from ..sequences.HLTMkFitInputSequence_cfi import *
-from ..modules.hltMkFitSeederSeedsMkFit_cfi import *
-from ..modules.hltMkFitSeederSeeds_cfi import *
-from ..modules.hltMkFitSeederSeedsClassified_cfi import *
-_HLTPhase2PixelTracksAndVerticesSequenceMkSeeder = cms.Sequence(
+from ..modules.hltPixieSeedsMkFit_cfi import *
+from ..modules.hltPixieSeeds_cfi import *
+from ..modules.hltPixieSeedsClassified_cfi import *
+_HLTPhase2PixelTracksAndVerticesSequencePixie = cms.Sequence(
     HLTBeamSpotSequence
     +hltPhase2PixelFitterByHelixProjections # Currently needed by tracker muons
     +hltPhase2PixelTrackFilterByKinematics  # Currently needed by tracker muons
     +HLTMkFitInputSequence
-    +hltMkFitSeederSeedsMkFit
-    +hltMkFitSeederSeeds
-    +hltMkFitSeederSeedsClassified
+    +hltPixieSeedsMkFit
+    +hltPixieSeeds
+    +hltPixieSeedsClassified
     +hltPhase2PixelTracks
     +HLTPhase2PixelVertexingSequence
 )
-from Configuration.ProcessModifiers.phase2MkSeeder_cff import phase2MkSeeder
-phase2MkSeeder.toReplaceWith(HLTPhase2PixelTracksAndVerticesSequence, _HLTPhase2PixelTracksAndVerticesSequenceMkSeeder)
+from Configuration.ProcessModifiers.phase2Pixie_cff import phase2Pixie
+phase2Pixie.toReplaceWith(HLTPhase2PixelTracksAndVerticesSequence, _HLTPhase2PixelTracksAndVerticesSequencePixie)

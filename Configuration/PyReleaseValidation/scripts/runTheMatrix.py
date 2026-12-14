@@ -160,7 +160,7 @@ if __name__ == '__main__':
                      prefixDet+34.7503,  # HLT phase-2 menu, CPU vs. GPU validation
                      prefixDet+34.7504,  # HLT phase-2 development menu
                      # heterogeneous backend
-                     prefixDet+34.7505,  # HLT phase-2 tracking-only menu phase2MkSeeder variant
+                     prefixDet+34.7505,  # HLT phase-2 tracking-only menu phase2Pixie variant
                      prefixDet+34.751,   # HLT phase-2 timing menu Alpaka variant
                      # tracking variants
                      prefixDet+34.753,   # HLT phase-2 timing menu legacy tracking

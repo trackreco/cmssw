@@ -20,7 +20,7 @@ hltInitialStepTrackCandidatesMkFitConfig = cms.ESProducer("MkFitIterationConfigE
 )
 
 # with the mkFit seeder's seeds: mkFit's seed cleaner (phase1:default) on, the rest as mkfit-phase2-lstStep.json
-from Configuration.ProcessModifiers.phase2MkSeeder_cff import phase2MkSeeder
-phase2MkSeeder.toModify(hltInitialStepTrackCandidatesMkFitConfig,
-    config = 'RecoTracker/MkFit/data/mkfit-phase2-lstStep-mkseeder.json'
+from Configuration.ProcessModifiers.phase2Pixie_cff import phase2Pixie
+phase2Pixie.toModify(hltInitialStepTrackCandidatesMkFitConfig,
+    config = 'RecoTracker/MkFit/data/mkfit-phase2-lstStep-pixie.json'
 )

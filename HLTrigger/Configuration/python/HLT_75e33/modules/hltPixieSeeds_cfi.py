@@ -1,11 +1,11 @@
 import FWCore.ParameterSet.Config as cms
 
-# The mkFit seeder's seeds as a TrajectorySeedCollection (phase2MkSeeder)
-hltMkFitSeederSeeds = cms.EDProducer("MkFitTrajectorySeedConverter",
-    mkFitSeeds = cms.InputTag("hltMkFitSeederSeedsMkFit"),
+# The mkFit seeder's seeds as a TrajectorySeedCollection (phase2Pixie)
+hltPixieSeeds = cms.EDProducer("MkFitTrajectorySeedConverter",
+    mkFitSeeds = cms.InputTag("hltPixieSeedsMkFit"),
     mkFitPixelHits = cms.InputTag("hltMkFitSiPixelHits"),
     mkFitStripHits = cms.InputTag("hltMkFitSiPhase2Hits"),
-    mkFitSeedsBeamline = cms.InputTag("hltMkFitSeederSeedsMkFit", "beamline"),
+    mkFitSeedsBeamline = cms.InputTag("hltPixieSeedsMkFit", "beamline"),
     # without material: the step onto the last hit's module has zero length, and LST's input and the pixel tracks take
     # the seed's state back to the beam line, where the module's material would make the errors too large
     propagatorAlong = cms.ESInputTag("", "hltESPAnalyticalPropagator"),
