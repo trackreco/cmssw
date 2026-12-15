@@ -81,15 +81,12 @@ namespace mkfit::pixie {
   // from the origin, and the kept seed is
   // refitted with them (refit_seeds); a failed refit leaves it as it was.
   // dup_inner: the helices come from the seeds' inward fits, at their first hits.
-  // mrg.share (with eoh, pixie's binned layers of this event, QuadFinder::hits(), for the merged-cluster tags): a
-  // hit with tag bit 0 and bit 1 or 2 is not a shared hit.
   int clean_duplicates(const PixieConfig &cfg,
                        const SeedHitSource &src,
                        const TrackerInfo &ti,
                        TrackVec &seeds,
                        const std::vector<SeedQuality> &quality,
-                       int *n_merged = nullptr,
-                       const SeedEventOfHits *eoh = nullptr);
+                       int *n_merged = nullptr);
 
   // The outward extension of barrel seeds into OT1-P, OT2-P and OT3-P (PixieConfig::ext_ot): adds the hits in
   // place and refits the extended seeds. Returns the number of seeds extended; n_hits_added, if given, the hits.
@@ -118,18 +115,14 @@ namespace mkfit::pixie {
                     TrackVec &seeds,
                     int *n_selected = nullptr);
 
-  // The state of each seed for a consumer that takes it to the beam line (PixieConfig::Fit::beamline_state, a test
-  // for the phase-2 HLT): the inward fit over the seed's hits, from its state at the last hit with the covariance
-  // times fit.bl_err_rescale, and its state at the first hit propagated without material onto the last hit's module
-  // plane. With at_first_hit the state stays on the first hit's module plane, for a consumer that carries it out in
-  // the field of its way back (MkFitTrajectorySeedConverter). A seed whose fit or propagation fails keeps its state.
-  // Does nothing when fit.beamline_state is 0.
+  // The state of each seed for a consumer that takes it to the beam line: the inward fit over the seed's hits, from
+  // its state at the last hit with the covariance times fit.bl_err_rescale; the state ends at the first hit, on its
+  // module plane. A seed whose fit fails keeps its state.
   void beamline_states(const PixieConfig::Fit &fit,
                        const SeedHitSource &src,
                        const TrackerInfo &ti,
                        TrackVec &seeds,
-                       SeedFitCounters *counters = nullptr,
-                       bool at_first_hit = false);
+                       SeedFitCounters *counters = nullptr);
 
   // The fit of seeds[which[i]] with the hits hits[i] (in fit order), as make_seeds() fits a quad. A seed
   // whose fit fails is left as it was.

@@ -1012,15 +1012,12 @@
  ],
  "max_holes": 1,
  "max_holes_ot": 1,
- "hole_always": 0,
- "any_combination": 0,
  "start_holes": 2,
  "lead_only": 1,
  "inner_ot_only": 1,
  "start_gap": 2,
  "crossing_margin": 0.2,
  "gap_map_margin": 0.02,
- "d_mode": 0,
  "fk_score": 1.5,
  "fk_score_fwd": 0.5,
  "fk_eta_fwd": 1.7,
@@ -1437,34 +1434,14 @@
   0.0909
  ],
  "ot2_phimin": 0.00131,
- "dedup": 2,
- "fit": {
-  "mode": 1,
-  "prior_sigma": [
-   1.0,
-   1.0,
-   1.0,
-   1.0,
-   0.03,
-   0.03
-  ],
-  "prior_scale": 1.0,
-  "pos_from_hit0": 0,
-  "fake_sigma": [
-   0.002,
-   0.002,
-   0.002,
-   0.03,
-   0.0015,
-   0.0008
-  ],
-  "neg_chi2": 1
- },
  "fk_ot1": 3,
  "fk_ot1_eta": 2.4,
  "fk_ot1_gate": 0.3,
  "fk_ot2_sig": 2,
  "fk_ot2_gate": 0.3,
+ "dedup": 2,
+ "dedup_hpt": 3,
+ "dedup_hpt_pt": 10.0,
  "dup_sig": 5,
  "dup_shared": 1,
  "dup_dphi": 0.05,
@@ -1475,6 +1452,7 @@
  "dup_ns_sig": 3,
  "dup_ns_dphi": 0.02,
  "dup_ns_dz": 0.5,
+ "dup_ns_merge": 1,
  "dup_inner": 1,
  "ext_ot": 1,
  "ext_sig": 3,
@@ -1489,17 +1467,30 @@
   0.006
  ],
  "pix_fill_sig": 3,
- "pix_fill_sig_disc": 0,
  "pix_fill_ov": 1,
- "pix_fill_dedup": 0,
  "refit_out_pt": 1.0,
  "refit_out_chi2": 6.0,
  "refit_out_n": 2,
  "mrg": {
   "tag": 1,
+  "q_mpv": 816670.0,
+  "q": 2.0,
+  "dsx": 3.0,
+  "dsy": 4.0,
   "shape": 1,
   "dedup": 1
  },
- "dedup_hpt": 3,
- "dedup_hpt_pt": 10.0
+ "fit": {
+  "prior_sigma": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.03,
+   0.03
+  ],
+  "prior_scale": 1.0,
+  "bl_err_rescale": 100.0,
+  "neg_chi2": 1
+ }
 }

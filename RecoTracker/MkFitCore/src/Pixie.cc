@@ -103,9 +103,7 @@ namespace mkfit::pixie {
       C.P = P;
       C.P.phi_c *= ws, C.P.q_c *= ws, C.P.phi_d *= ws, C.P.q_d *= ws;
       C.max_holes = cfg.max_holes;
-      C.hole_always = cfg.hole_always;
       C.max_holes_ot = cfg.max_holes_ot;
-      C.known_only = !cfg.any_combination;
       C.start_holes = cfg.start_holes;
       C.lead_only = cfg.lead_only;
       C.inner_ot_only = cfg.inner_ot_only;
@@ -132,7 +130,6 @@ namespace mkfit::pixie {
     setup(*m_chain[0], *m_chain[1]);
     for (auto &f : m_finder) {
       SeedChainFinder &B = *f;
-      B.d_mode = cfg.d_mode;
       B.fk_score = cfg.fk_score, B.fk_shape = cfg.fk_shape, B.fk_ot2 = cfg.fk_ot2;
       B.mrg_shape = cfg.mrg.tag > 0 && cfg.mrg.shape > 0;
       B.fk_score_fwd = cfg.fk_score_fwd, B.fk_cot_fwd = std::sinh(cfg.fk_eta_fwd);
@@ -156,7 +153,7 @@ namespace mkfit::pixie {
     std::vector<std::pair<std::array<int, 4>, SeedQuad>> cq;
     std::vector<float> sc, fk;
     find(cq, cnt, &sc, &fk);
-    // by pattern, in the configured order; a combination no pattern lists (only with any_combination) after
+    // by pattern, in the configured order; a combination no pattern lists after
     // them, in the order first found in this event; within a pattern as found
     const int np = m_patterns.size();
     std::map<std::array<int, 4>, int> extra;
