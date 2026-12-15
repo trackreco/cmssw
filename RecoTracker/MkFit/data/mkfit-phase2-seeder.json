@@ -988,6 +988,26 @@
    ],
    "sref": 0.0,
    "eta_win": []
+  },
+  {
+   "layers": [
+    22,
+    23,
+    26,
+    27
+   ],
+   "win": [
+    0.0104,
+    0.1042,
+    0.0044,
+    0.0585
+   ],
+   "bwin": [
+    0.0,
+    0.0
+   ],
+   "sref": 0.0,
+   "eta_win": []
   }
  ],
  "max_holes": 1,
@@ -1417,7 +1437,7 @@
   0.0909
  ],
  "ot2_phimin": 0.00131,
- "dedup": 3,
+ "dedup": 2,
  "fit": {
   "mode": 1,
   "prior_sigma": [
@@ -1437,6 +1457,49 @@
    0.03,
    0.0015,
    0.0008
-  ]
- }
+  ],
+  "neg_chi2": 1
+ },
+ "fk_ot1": 3,
+ "fk_ot1_eta": 2.4,
+ "fk_ot1_gate": 0.3,
+ "fk_ot2_sig": 2,
+ "fk_ot2_gate": 0.3,
+ "dup_sig": 5,
+ "dup_shared": 1,
+ "dup_dphi": 0.05,
+ "dup_dz": 1.0,
+ "dup_merge": 2,
+ "dup_noshare_eta": 2.4,
+ "dup_deta": 0.01,
+ "dup_ns_sig": 3,
+ "dup_ns_dphi": 0.02,
+ "dup_ns_dz": 0.5,
+ "dup_inner": 1,
+ "ext_ot": 1,
+ "ext_sig": 3,
+ "ext_eta": 99,
+ "ext_nlay": 2,
+ "ext_any": 1,
+ "pix_fill": 2,
+ "pix_fill_w": [
+  0.002,
+  0.004,
+  0.004,
+  0.006
+ ],
+ "pix_fill_sig": 3,
+ "pix_fill_sig_disc": 0,
+ "pix_fill_ov": 1,
+ "pix_fill_dedup": 0,
+ "refit_out_pt": 1.0,
+ "refit_out_chi2": 6.0,
+ "refit_out_n": 2,
+ "mrg": {
+  "tag": 1,
+  "shape": 1,
+  "dedup": 1
+ },
+ "dedup_hpt": 3,
+ "dedup_hpt_pt": 10.0
 }

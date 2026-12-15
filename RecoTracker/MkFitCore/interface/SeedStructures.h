@@ -28,12 +28,54 @@
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"
 #include "RecoTracker/MkFitCore/interface/binnor.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <vector>
 
 namespace mkfit {
+
+  // The growth of the seeder's buffers. They keep their capacity from event to event. std::vector's push_back and
+  // resize double the capacity when they need more, which at PU200 sizes (a million doublets per event) leaves up to
+  // half of a buffer unused; here a buffer grows by kGrowth. A queue whose size is not known before it is filled
+  // starts each event at kGrowth times the size it reached in the previous event (reserve_expected), and is shrunk to
+  // that when it holds more than twice as much. None of this changes what a buffer contains.
+  namespace seedmem {
+    constexpr double kGrowth = 1.2;
+    constexpr std::size_t kMinCapacity = 64;
+
+    inline std::size_t grown(std::size_t n) { return std::max(kMinCapacity, std::size_t(n * kGrowth)); }
+
+    // room for n elements: at least kGrowth times the present capacity when it has to grow
+    template <class V>
+    inline void reserve_for(V &v, std::size_t n) {
+      if (n > v.capacity())
+        v.reserve(std::max(n, grown(v.capacity())));
+    }
+    template <class V>
+    inline void resize(V &v, std::size_t n) {
+      reserve_for(v, n);
+      v.resize(n);
+    }
+    template <class V, class T>
+    inline void push_back(V &v, const T &x) {
+      if (v.size() == v.capacity())
+        v.reserve(grown(v.size()));
+      v.push_back(x);
+    }
+    // an empty queue at the start of an event, which reached size last in the previous one
+    template <class V>
+    inline void reserve_expected(V &v, std::size_t last) {
+      const std::size_t want = grown(last);
+      if (v.capacity() > 2 * want) {
+        V().swap(v);
+        v.reserve(want);
+      } else if (v.capacity() < want)
+        v.reserve(want);
+    }
+  }  // namespace seedmem
 
   // Per-stage counts of one seeding run.
   struct SeedCounters {
@@ -72,6 +114,15 @@ namespace mkfit {
       s[l] = {&layer_hits[l], nullptr, (unsigned int)layer_hits[l].size()};
     return s;
   }
+
+  // The merged-cluster tag of the pixel hits (SeederConfig::Merged): the cuts, set with
+  // SeedEventOfHits::set_merged_tag().
+  struct SeedMergedTag {
+    bool on = false;
+    float q_min = 0;  // the charge per path length at or above, e/cm: bit 0
+    float dsx = 3.f;  // the size along the module's x minus the expected at or above: bit 1
+    float dsy = 4.f;  // the same along y: bit 2
+  };
 
   //==============================================================================
   // SeedLayerOfHits
@@ -174,6 +225,16 @@ namespace mkfit {
     std::vector<unsigned int> m_orig;
     // the cluster's length in columns (Hit::spanCols()): along z in the barrel pixels
     std::vector<int> m_span;
+    // the merged-cluster tag bits of each hit (SeedMergedTag, SeederConfig::Merged); empty when the tag is off or
+    // the layer is not a pixel layer
+    std::vector<unsigned char> m_mrg;
+    // the same in the order of the layer's hits as fill() took them (SeedLayerHits position k)
+    std::vector<unsigned char> m_mrg_src;
+    // the tagged hits (nonzero tag) by their index in the HitVec, as (index, tag), sorted by index
+    std::vector<std::pair<unsigned int, unsigned char>> m_mrg_by_index;
+    SeedMergedTag m_mrg_cfg;
+    // the tag of hit index (the index into the HitVec the layer's hits come from); 0 when untagged or the tag is off
+    unsigned char merged_tag_of(unsigned int index) const;
     // r and phi of each hit as the double-precision finders compute them from the float x, y: only
     // with m_with_double; without it the finders take the float r and phi
     std::vector<double> m_pr, m_pphi;
@@ -183,6 +244,10 @@ namespace mkfit {
 
   private:
     static unsigned int nq(double lo, double hi, double bin);
+    // the tag bits of hit h on the line from the beam spot (SeederConfig::Merged)
+    unsigned char merged_tag(const Hit &h) const;
+
+    const LayerInfo *m_li = nullptr;
 
     AxPhi m_ax_phi;
     AxQ m_ax_q;
@@ -213,6 +278,12 @@ namespace mkfit {
     const std::map<int, const SeedLayerOfHits *> &layer_map() const { return m_map; }
 
     void set_with_double(bool wd);
+    void set_merged_tag(const SeedMergedTag &mt);
+    // the merged-cluster tag of hit index on layer l (SeedLayerOfHits::merged_tag_of()); 0 for a layer not filled
+    unsigned char merged_tag(int l, unsigned int index) const {
+      const SeedLayerOfHits *L = layer(l);
+      return L ? L->merged_tag_of(index) : 0;
+    }
     // layer_hits: the event's HitVecs, indexed by mkFit layer id
     void fill(const SeedHitSource &src, const BeamSpot &bs);
     void fill(const std::vector<HitVec> &layer_hits, const BeamSpot &bs) { fill(seed_hit_source(layer_hits), bs); }

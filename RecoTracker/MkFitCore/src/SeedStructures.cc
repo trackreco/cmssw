@@ -24,6 +24,7 @@ namespace mkfit {
         m_qbar_hi_nom(m_qbar_hi),
         m_q_lo_nom(m_q_lo),
         m_q_hi_nom(m_q_hi),
+        m_li(&li),
         m_ax_phi(-Const::PI, Const::PI),
         m_ax_q((float)m_q_lo, (float)m_q_hi, nq(m_q_lo, m_q_hi, qbin)),
         m_binnor(m_ax_phi, m_ax_q, true, false) {}
@@ -34,7 +35,7 @@ namespace mkfit {
     // contiguous HitVec, and a scalar atan2 would differ from the vectorised one by an ULP, which changes
     // the quads. m_orig keeps the external index.
     if (src.idx) {
-      m_gather.resize(src.n);
+      seedmem::resize(m_gather, src.n);
       for (unsigned int k = 0; k < src.n; ++k)
         m_gather[k] = (*src.hits)[src.idx[k]];
     }
@@ -43,8 +44,8 @@ namespace mkfit {
     m_bs = bs;
     // phi and r from the beam line at the hit's z, by Hit::phi()'s and Hit::r()'s own expressions, so a
     // beam spot at the origin with no slope gives exactly the hit's own phi and r
-    m_tmp_phi.resize(m_n);
-    m_tmp_r.resize(m_n);
+    seedmem::resize(m_tmp_phi, m_n);
+    seedmem::resize(m_tmp_r, m_n);
     for (unsigned int i = 0; i < m_n; ++i) {
       const Hit &h = hits[i];
       const float dz = h.z() - bs.z;
@@ -59,13 +60,13 @@ namespace mkfit {
       m_binnor.register_entry_safe(m_tmp_phi[i], m_disc ? m_tmp_r[i] : hits[i].z());
     m_binnor.finalize_registration();
 
-    m_phi.resize(m_n);
-    m_z.resize(m_n);
-    m_r.resize(m_n);
-    m_invr.resize(m_n);
-    m_x.resize(m_n);
-    m_y.resize(m_n);
-    m_orig.resize(m_n);
+    seedmem::resize(m_phi, m_n);
+    seedmem::resize(m_z, m_n);
+    seedmem::resize(m_r, m_n);
+    seedmem::resize(m_invr, m_n);
+    seedmem::resize(m_x, m_n);
+    seedmem::resize(m_y, m_n);
+    seedmem::resize(m_orig, m_n);
     for (unsigned int i = 0; i < m_n; ++i) {
       const unsigned int j = m_binnor.m_ranks[i];  // the position in hits
       const Hit &h = hits[j];
@@ -85,9 +86,9 @@ namespace mkfit {
     for (unsigned int k = 0; k < nb; ++k)
       m_start[k + 1] = m_start[k] + m_binnor.m_bins[k].count;
 
-    m_pr.resize(m_with_double ? m_n : 0);
-    m_pphi.resize(m_with_double ? m_n : 0);
-    m_span.resize(m_n);
+    seedmem::resize(m_pr, m_with_double ? m_n : 0);
+    seedmem::resize(m_pphi, m_with_double ? m_n : 0);
+    seedmem::resize(m_span, m_n);
     m_qbar_lo = m_qbar_lo_nom, m_qbar_hi = m_qbar_hi_nom, m_q_lo = m_q_lo_nom, m_q_hi = m_q_hi_nom;
     if (m_with_double)
       for (unsigned int k = 0; k < m_n; ++k) {
@@ -100,9 +101,53 @@ namespace mkfit {
       m_qbar_lo = std::min(m_qbar_lo, u), m_qbar_hi = std::max(m_qbar_hi, u);
       m_q_lo = std::min(m_q_lo, v), m_q_hi = std::max(m_q_hi, v);
     }
+    seedmem::resize(m_mrg, m_mrg_cfg.on && m_li->is_pixel() ? m_n : 0);
+    seedmem::resize(m_mrg_src, m_mrg.size());
+    for (unsigned int k = 0; k < m_mrg.size(); ++k)
+      m_mrg_src[m_orig[k]] = m_mrg[k] = merged_tag(hits[m_orig[k]]);
     if (src.idx)
       for (unsigned int k = 0; k < m_n; ++k)
         m_orig[k] = src.idx[m_orig[k]];
+    m_mrg_by_index.clear();
+    for (unsigned int k = 0; k < m_mrg.size(); ++k)
+      if (m_mrg[k])
+        m_mrg_by_index.push_back({m_orig[k], m_mrg[k]});
+    std::sort(m_mrg_by_index.begin(), m_mrg_by_index.end());
+  }
+
+  unsigned char SeedLayerOfHits::merged_tag_of(unsigned int index) const {
+    auto it = std::lower_bound(
+        m_mrg_by_index.begin(), m_mrg_by_index.end(), std::pair<unsigned int, unsigned char>(index, 0));
+    return it != m_mrg_by_index.end() && it->first == index ? it->second : 0;
+  }
+
+  // As mergedCandidate() of MkSeederAlpaka (MkSeederBinKernels.h), with the charge per cm of thickness of
+  // Hit::pixelChargePerCM() and the thickness and pitch of the module's ModuleShape. The line runs from the beam
+  // spot to the hit; l is its direction in the module frame. Path length / thickness = |l| / |l_z|, and the
+  // expected size along a = x, y is thickness |l_a / l_z| / pitch_a.
+  unsigned char SeedLayerOfHits::merged_tag(const Hit &h) const {
+    const ModuleInfo &mi = m_li->module_info(h.detIDinLayer());
+    const SVector3 yd = mi.calc_ydir();
+    const float d0 = h.x() - m_bs.x, d1 = h.y() - m_bs.y, d2 = h.z() - m_bs.z;
+    const float lx = mi.xdir[0] * d0 + mi.xdir[1] * d1 + mi.xdir[2] * d2;
+    const float ly = yd[0] * d0 + yd[1] * d1 + yd[2] * d2;
+    const float lz = mi.zdir[0] * d0 + mi.zdir[1] * d1 + mi.zdir[2] * d2;
+    const float dn = std::sqrt(d0 * d0 + d1 * d1 + d2 * d2);
+    if (!(std::abs(lz) > 1e-6f * dn))
+      return 0;
+    unsigned char tag = 0;
+    const float q = h.pixelChargePerCM();
+    if (q >= 0.f && q * std::abs(lz) >= m_mrg_cfg.q_min * dn)
+      tag |= 1;
+    if (mi.shapeid < m_li->n_shapes()) {
+      const ModuleShape &ms = m_li->module_shape(mi.shapeid);
+      const float t = 2.f * ms.dz;
+      if (t > 0.f && ms.pitch_x > 0.f && h.spanRows() - t * std::abs(lx / lz) / ms.pitch_x >= m_mrg_cfg.dsx)
+        tag |= 2;
+      if (t > 0.f && ms.pitch_y > 0.f && h.spanCols() - t * std::abs(ly / lz) / ms.pitch_y >= m_mrg_cfg.dsy)
+        tag |= 4;
+    }
+    return tag;
   }
 
   //==============================================================================
@@ -119,6 +164,11 @@ namespace mkfit {
   void SeedEventOfHits::set_with_double(bool wd) {
     for (auto &kv : m_layers)
       kv.second->m_with_double = wd;
+  }
+
+  void SeedEventOfHits::set_merged_tag(const SeedMergedTag &mt) {
+    for (auto &kv : m_layers)
+      kv.second->m_mrg_cfg = mt;
   }
 
   void SeedEventOfHits::fill(const SeedHitSource &src, const BeamSpot &bs) {
