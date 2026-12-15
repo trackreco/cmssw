@@ -165,27 +165,20 @@ void MkFitPixieProducer::produce(edm::StreamID iID, edm::Event& iEvent, const ed
   mkfit::pixie::make_seeds(pixieConfig.fit, cache.quads, src, trackerInfo, algo_, seeds, &qualityByQuad, &fitCounters);
   int nMerged = 0;
   const mkfit::pixie::SeedEventOfHits& eoh = cache.finder->hits();
-  const int nDup = mkfit::pixie::clean_duplicates(pixieConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged, &eoh);
+  const int nDup = mkfit::pixie::clean_duplicates(pixieConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged);
   int nExtHits = 0;
   const int nExt = mkfit::pixie::extend_seeds(pixieConfig, src, trackerInfo, seeds, &nExtHits);
-  int nFillHits = 0, nDup2 = 0, nMerged2 = 0;
+  int nFillHits = 0;
   const int nFill = mkfit::pixie::fill_pixels(pixieConfig, src, trackerInfo, eoh, seeds, &nFillHits);
   int nOutSel = 0;
   const int nOut = mkfit::pixie::drop_outliers(pixieConfig, src, trackerInfo, seeds, &nOutSel);
-  if (pixieConfig.pix_fill > 0 && pixieConfig.pix_fill_dedup)
-    nDup2 = mkfit::pixie::clean_duplicates(pixieConfig, src, trackerInfo, seeds, qualityByQuad, &nMerged2, &eoh);
-  // a test for the phase-2 HLT, off by default: states that consumers can take to the beam line (PixieConfig::Fit)
-  mkfit::pixie::SeedFitCounters blCounters;
-  mkfit::pixie::beamline_states(pixieConfig.fit, src, trackerInfo, seeds, &blCounters);
   LogDebug("MkFitPixieProducer") << counters.quads << " quads found, " << cache.quads.size() << " kept, "
                                  << seeds.size() << " seeds; " << fitCounters.n_bad_helix << " without a helix, "
                                  << fitCounters.n_fail << " failed fits, " << fitCounters.n_neg_chi2
                                  << " with a negative chi2 increment, " << nDup << " duplicates removed, " << nMerged
                                  << " seeds merged, " << nExt << " seeds extended by " << nExtHits << " hits, " << nFill
                                  << " filled with " << nFillHits << " pixel hits, " << nOut
-                                 << " outlier hits dropped from " << nOutSel << " seeds tested, " << nDup2
-                                 << " duplicates removed after the fill, " << nMerged2 << " merged, "
-                                 << blCounters.n_fail << " failed beam-line states";
+                                 << " outlier hits dropped from " << nOutSel << " seeds tested";
 
   if (seeds.size() > maxNSeeds_) {
     edm::LogError("TooManySeeds") << "Exceeded maximum number of seeds! maxNSeeds=" << maxNSeeds_
@@ -203,11 +196,9 @@ void MkFitPixieProducer::produce(edm::StreamID iID, edm::Event& iEvent, const ed
   }
   if (beamlineSeeds_) {
     mkfit::TrackVec beamline = seeds;
-    mkfit::pixie::PixieConfig::Fit fit = pixieConfig.fit;
-    fit.beamline_state = 1;
     // the state stays on the first hit's module plane: the converter carries it onto the last hit's module in the
     // field in which the pixel tracks take it back to the beam line
-    mkfit::pixie::beamline_states(fit, src, trackerInfo, beamline, nullptr, true);
+    mkfit::pixie::beamline_states(pixieConfig.fit, src, trackerInfo, beamline);
     iEvent.emplace(beamlinePutToken_, std::move(beamline), quality);
   }
   iEvent.emplace(putToken_, std::move(seeds), std::move(quality));

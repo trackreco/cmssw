@@ -146,96 +146,82 @@ namespace mkfit::pixie {
           ++cnt.n_bad_helix;
           continue;
         }
-        if (fit.mode == 0) {
-          hx.state(*H[3], ts[i]);
-          diag_errors(ts[i].errors, fit.fake_sigma.data(), 1.f);
-        } else {
-          hx.state(*H[0], ts[i]);
-          diag_errors(ts[i].errors, fit.prior_sigma.data(), fit.prior_scale);
-          ts[i].errors(3, 3) *= ts[i].parameters[3] * ts[i].parameters[3];
-          if (fit.pos_from_hit0) {
-            // the position is hit 0's: its own covariance, and no update with it below
-            const SMatrixSym33 &he = H[0]->error();
-            for (int a = 0; a < 3; ++a)
-              for (int b = 0; b <= a; ++b)
-                ts[i].errors(a, b) = he(a, b);
-          }
-        }
+        hx.state(*H[0], ts[i]);
+        diag_errors(ts[i].errors, fit.prior_sigma.data(), fit.prior_scale);
+        ts[i].errors(3, 3) *= ts[i].parameters[3] * ts[i].parameters[3];
       }
       float chi2[NN] = {0};
-      if (fit.mode == 1) {
-        MPlexLS err_in, err_out;
-        MPlexLV par_in, par_out;
-        MPlexQI chg, fail;
-        MPlexQF chi2_k;
-        MPlexHS msErr;
-        MPlexHV msPar, plNrm, plDir, plPnt;
-        // lanes beyond N and lanes without a helix repeat the first good lane, so that every lane
-        // computes on sane numbers
-        int i_good = 0;
-        while (i_good < N && !ok[i_good])
-          ++i_good;
-        if (i_good == N)
-          continue;
+      MPlexLS err_in, err_out;
+      MPlexLV par_in, par_out;
+      MPlexQI chg, fail;
+      MPlexQF chi2_k;
+      MPlexHS msErr;
+      MPlexHV msPar, plNrm, plDir, plPnt;
+      // lanes beyond N and lanes without a helix repeat the first good lane, so that every lane
+      // computes on sane numbers
+      int i_good = 0;
+      while (i_good < N && !ok[i_good])
+        ++i_good;
+      if (i_good == N)
+        continue;
+      for (int i = 0; i < NN; ++i) {
+        const int j = (i < N && ok[i]) ? i : i_good;
+        err_in.copyIn(i, ts[j].errors.Array());
+        par_in.copyIn(i, ts[j].parameters.Array());
+        chg(i, 0, 0) = ts[j].charge;
+      }
+      int failed[NN] = {0};
+      for (int k = 0; k < 4; ++k) {
         for (int i = 0; i < NN; ++i) {
           const int j = (i < N && ok[i]) ? i : i_good;
-          err_in.copyIn(i, ts[j].errors.Array());
-          par_in.copyIn(i, ts[j].parameters.Array());
-          chg(i, 0, 0) = ts[j].charge;
+          const Quad &q = Q[b0 + j];
+          const LayerInfo &li = ti[q.layers[k]];
+          const Hit &h = hit_of(q, k);
+          const ModuleInfo &mi = li.module_info(h.detIDinLayer());
+          msErr.copyIn(i, h.errArray());
+          msPar.copyIn(i, h.posArray());
+          plNrm.copyIn(i, mi.zdir.Array());
+          plDir.copyIn(i, mi.xdir.Array());
+          plPnt.copyIn(i, mi.pos.Array());
         }
-        int failed[NN] = {0};
-        for (int k = fit.pos_from_hit0 ? 1 : 0; k < 4; ++k) {
-          for (int i = 0; i < NN; ++i) {
-            const int j = (i < N && ok[i]) ? i : i_good;
-            const Quad &q = Q[b0 + j];
-            const LayerInfo &li = ti[q.layers[k]];
-            const Hit &h = hit_of(q, k);
-            const ModuleInfo &mi = li.module_info(h.detIDinLayer());
-            msErr.copyIn(i, h.errArray());
-            msPar.copyIn(i, h.posArray());
-            plNrm.copyIn(i, mi.zdir.Array());
-            plDir.copyIn(i, mi.xdir.Array());
-            plPnt.copyIn(i, mi.pos.Array());
-          }
-          fail.setVal(0);
-          propagate_update_chi2(
-              err_in, par_in, chg, msErr, msPar, plNrm, plDir, plPnt, err_out, par_out, fail, chi2_k, NN, pf);
-          for (int i = 0; i < N; ++i) {
-            int why = fail(i, 0, 0) != 0 ? 1 : 0;
-            for (int d = 0; d < 6; ++d) {
-              if (!isFinite(par_out(i, d, 0)))
-                why |= 2;
-              if (!isFinite(err_out(i, d, d)))
-                why |= 4;
-              else if (d >= 3 ? !(err_out(i, d, d) > 0.f) : err_out(i, d, d) < -1e-6f)
-                why |= 8;
-            }
-            // the state lies on the module plane, so the position covariance has a zero direction along
-            // its normal; float rounding leaves that diagonal at about -1e-9 cm^2, which is not a failure
-            for (int d = 0; d < 3; ++d)
-              cnt.n_neg_pos += k == 3 && err_out(i, d, d) <= 0.f && err_out(i, d, d) >= -1e-6f;
-            // a negative chi2 increment: the covariance it came from is no longer positive definite
-            if (chi2_k(i, 0, 0) < 0.f)
-              why |= 16;
-            failed[i] |= why;
-            chi2[i] += chi2_k(i, 0, 0);
-          }
-          err_in = err_out;
-          par_in = par_out;
-        }
+        fail.setVal(0);
+        propagate_update_chi2(
+            err_in, par_in, chg, msErr, msPar, plNrm, plDir, plPnt, err_out, par_out, fail, chi2_k, NN, pf);
         for (int i = 0; i < N; ++i) {
-          if (!ok[i])
-            continue;
-          cnt.n_neg_chi2 += (failed[i] & 16) != 0;
-          if (fit.neg_chi2 ? failed[i] : failed[i] & ~16) {
-            ok[i] = false;
-            ++cnt.n_fail;
-            continue;
+          int why = fail(i, 0, 0) != 0 ? 1 : 0;
+          for (int d = 0; d < 6; ++d) {
+            if (!isFinite(par_out(i, d, 0)))
+              why |= 2;
+            if (!isFinite(err_out(i, d, d)))
+              why |= 4;
+            else if (d >= 3 ? !(err_out(i, d, d) > 0.f) : err_out(i, d, d) < -1e-6f)
+              why |= 8;
           }
-          err_in.copyOut(i, ts[i].errors.Array());
-          par_in.copyOut(i, ts[i].parameters.Array());
-          ts[i].charge = chg(i, 0, 0);
+          // the state lies on the module plane, so the position covariance has a zero direction along
+          // its normal; float rounding leaves that diagonal at about -1e-9 cm^2, which is not a failure
+          for (int d = 0; d < 3; ++d)
+            cnt.n_neg_pos += k == 3 && err_out(i, d, d) <= 0.f && err_out(i, d, d) >= -1e-6f;
+          // a negative chi2 increment: the covariance it came from is no longer positive definite
+          if (chi2_k(i, 0, 0) < 0.f)
+            why |= 16;
+          failed[i] |= why;
+          chi2[i] += chi2_k(i, 0, 0);
         }
+        err_in = err_out;
+        par_in = par_out;
+      }
+      for (int i = 0; i < N; ++i) {
+        if (!ok[i])
+          continue;
+        cnt.n_neg_chi2 += (failed[i] & 16) != 0;
+        if (fit.neg_chi2 ? failed[i] : failed[i] & ~16) {
+          ok[i] = false;
+          ++cnt.n_fail;
+          continue;
+        }
+        err_in.copyOut(i, ts[i].errors.Array());
+        par_in.copyOut(i, ts[i].parameters.Array());
+        ts[i].charge = chg(i, 0, 0);
       }
       for (int i = 0; i < N; ++i) {
         if (!ok[i])
@@ -339,24 +325,10 @@ namespace mkfit::pixie {
           ++cnt.n_bad_helix;
           continue;
         }
-        if (fit.mode == 0) {
-          hx.state(*H[l.n - 1], ts[i]);
-          diag_errors(ts[i].errors, fit.fake_sigma.data(), 1.f);
-        } else {
-          hx.state(*H[0], ts[i]);
-          diag_errors(ts[i].errors, fit.prior_sigma.data(), fit.prior_scale);
-          ts[i].errors(3, 3) *= ts[i].parameters[3] * ts[i].parameters[3];
-          if (fit.pos_from_hit0) {
-            // the position is hit 0's: its own covariance, and no update with it below
-            const SMatrixSym33 &he = H[0]->error();
-            for (int a = 0; a < 3; ++a)
-              for (int b = 0; b <= a; ++b)
-                ts[i].errors(a, b) = he(a, b);
-          }
-        }
+        hx.state(*H[0], ts[i]);
+        diag_errors(ts[i].errors, fit.prior_sigma.data(), fit.prior_scale);
+        ts[i].errors(3, 3) *= ts[i].parameters[3] * ts[i].parameters[3];
       }
-      if (fit.mode != 1)
-        return;
       MPlexLS err_in, err_out;
       MPlexLV par_in, par_out;
       MPlexQI chg, chg_prev, fail;
@@ -379,7 +351,7 @@ namespace mkfit::pixie {
         chg(i, 0, 0) = ts[j].charge;
       }
       int failed[NN] = {0};
-      for (int k = fit.pos_from_hit0 ? 1 : 0; k < nmax; ++k) {
+      for (int k = 0; k < nmax; ++k) {
         bool active[NN];
         for (int i = 0; i < NN; ++i) {
           const int j = lane_of[i];
@@ -563,17 +535,14 @@ namespace mkfit::pixie {
                        const SeedHitSource &src,
                        const TrackerInfo &ti,
                        TrackVec &seeds,
-                       SeedFitCounters *counters,
-                       bool at_first_hit) {
+                       SeedFitCounters *counters) {
     SeedFitCounters cnt;
-    if (fit.beamline_state == 0 || seeds.empty()) {
+    if (seeds.empty()) {
       if (counters)
         *counters = cnt;
       return;
     }
     const PropagationFlags &pf = ti.prop_config().backward_fit_pflags;
-    PropagationFlags pf_nomat = pf;
-    pf_nomat.apply_material = false;
     auto hit_of = [&](const SeedHits &l, int k) -> const Hit & { return (*src[l.lyr[k]].hits)[l.idx[k]]; };
 
     for (int b0 = 0; b0 < (int)seeds.size(); b0 += NN) {
@@ -655,36 +624,21 @@ namespace mkfit::pixie {
         err_in = err_out;
         par_in = par_out;
       }
-      // the state at the first hit onto the last hit's module plane, without material; with at_first_hit it stays
-      // on the first hit's plane
-      fail.setVal(0);
-      if (at_first_hit) {
-        err_out = err_in;
-        par_out = par_in;
-      } else {
-        for (int i = 0; i < NN; ++i) {
-          const SeedHits &l = L[lane_of[i]];
-          const Hit &h = hit_of(l, l.n - 1);
-          const ModuleInfo &mi = ti[l.lyr[l.n - 1]].module_info(h.detIDinLayer());
-          plNrm.copyIn(i, mi.zdir.Array());
-          plPnt.copyIn(i, mi.pos.Array());
-        }
-        propagateHelixToPlaneMPlex(err_in, par_in, chg, plPnt, plNrm, err_out, par_out, fail, NN, pf_nomat);
-      }
       for (int i = 0; i < N; ++i) {
         if (L[i].n < 2)
           continue;
         cnt.n_neg_chi2 += (failed[i] & 16) != 0;
-        bool bad = (fit.neg_chi2 ? failed[i] : failed[i] & ~16) || fail(i, 0, 0) != 0;
+        // the state at the first hit, on its module plane
+        bool bad = fit.neg_chi2 ? failed[i] : failed[i] & ~16;
         for (int d = 0; d < 6; ++d)
-          bad |= !isFinite(par_out(i, d, 0)) || !isFinite(err_out(i, d, d)) || (d >= 3 && !(err_out(i, d, d) > 0.f));
+          bad |= !isFinite(par_in(i, d, 0)) || !isFinite(err_in(i, d, d)) || (d >= 3 && !(err_in(i, d, d) > 0.f));
         if (bad) {
           ++cnt.n_fail;
           continue;
         }
         TrackState ts;
-        err_out.copyOut(i, ts.errors.Array());
-        par_out.copyOut(i, ts.parameters.Array());
+        err_in.copyOut(i, ts.errors.Array());
+        par_in.copyOut(i, ts.parameters.Array());
         ts.charge = chg(i, 0, 0);
         seeds[b0 + i].setState(ts);
       }

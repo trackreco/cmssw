@@ -522,9 +522,9 @@ namespace mkfit::pixie {
           const int ix = idx_c(c, p);
           bool found = false;
           const float fks_c = fk_score_fwd > 0 && std::abs(c.cot) >= fk_cot_fwd ? fk_score_fwd : fks;
-          if (!Ch.known_only || ix >= 0) {
+          if (ix >= 0) {
             ++n_c_cand;
-            const ParF &w = par_[ix >= 0 ? ix : 0];
+            const ParF &w = par_[ix];
             const SeedLayerOfHits &La = *lay[c.pos[0]], &Lb = *lay[c.pos[1]];
             const unsigned ka = c.k[0], kb = c.k[1];
             const float ua = disc ? La.m_z[ka] : La.m_r[ka], ub = disc ? Lb.m_z[kb] : Lb.m_r[kb];
@@ -576,7 +576,7 @@ namespace mkfit::pixie {
                   });
             }
           }
-          if (!found || Ch.hole_always) {
+          if (!found) {
             if (c.holes + (c.st == 2) <= max_holes) {
               ++n_forwarded;
               f_j.push_back(j);
@@ -654,9 +654,9 @@ namespace mkfit::pixie {
           const HelixF &H = hx[j - b0];
           // with inner_ot_only, a candidate that missed a pixel hit completes only on an OT layer
           const bool inner_ok = !Ch.inner_ot_only || !c.inner || !SeedLayerEnvelopes::is_pix(Ch.order[p]);
-          if ((!Ch.known_only || ix >= 0) && H.ok && inner_ok) {
+          if (ix >= 0 && H.ok && inner_ok) {
             ++n_d_cand;
-            const ParF &w = par_[ix >= 0 ? ix : 0];
+            const ParF &w = par_[ix];
             float aphi = w.aphi, bphi = w.bphi, aq = w.aq, bq = w.bq;
             if (w.ne > 0) {
               const float ae = std::asinh(std::abs(H.cot));
@@ -668,15 +668,9 @@ namespace mkfit::pixie {
                 }
               }
             }
-            Hermite2F H2;
-            if (d_mode == 2)
-              H2.make(H, disc, u0, u1);
-            // the prediction at qbar u in the chosen mode; the two-point mode falls back to the direct
-            // one where its span is degenerate (an edge not reached)
+            // the prediction at qbar u
             auto pred = [&](float u, float &px, float &py, float &q, float &s3) {
-              return d_mode == 1            ? H.at1(disc, u, px, py, q, s3)
-                     : d_mode == 2 && H2.ok ? H2.at(disc, u, px, py, q, s3)
-                                            : H.at(disc, u, px, py, q, s3);
+              return H.at(disc, u, px, py, q, s3);
             };
             float x0, y0, q0, s0 = -1, x1, y1, q1, s1 = -1;
             const bool ok0 = pred(u0, x0, y0, q0, s0), ok1 = pred(u1, x1, y1, q1, s1);
@@ -789,7 +783,7 @@ namespace mkfit::pixie {
               // 1.1 x the window + 20 um is skipped, the others get the exact prediction, one at a time
               float xm, ym, qm = 0, sm = -1;
               const float um = 0.5f * (u0 + u1), ihh = 2.0f / (u1 - u0);
-              const bool pre = d_mode == 0 && !d_check && ok0 && ok1 && pred(um, xm, ym, qm, sm);
+              const bool pre = !d_check && ok0 && ok1 && pred(um, xm, ym, qm, sm);
               const float qa1 = 0.5f * (q1 - q0), qa2 = 0.5f * (q0 + q1) - qm, wq_pre = 1.1f * wqd + 0.002f;
               T->for_each_run(
                   seedchain::phi_bins(*T, dmid, dhalf + wpd + 1e-6f), qd, [&](unsigned int b, unsigned int e) {
@@ -821,14 +815,8 @@ namespace mkfit::pixie {
                       alignas(32) float dqv[64], wqv[64], c2v[64], snv[64], s2v[64];
                       alignas(32) float PX[64], PY[64], QP[64], S3[64], WQ[64], SP2[64];
                       alignas(32) int OK[64];
-                      // the prediction at each hit's qbar: lanes in the direct mode, else one at a time
-                      if (d_mode == 0)
-                        H.at_lanes(disc, hu + i0, nk, PX, PY, QP, S3, OK);
-                      else
-                        for (unsigned int jj = 0; jj < nk; ++jj) {
-                          S3[jj] = -1;
-                          OK[jj] = pred(hu[i0 + jj], PX[jj], PY[jj], QP[jj], S3[jj]);
-                        }
+                      // the prediction at each hit's qbar
+                      H.at_lanes(disc, hu + i0, nk, PX, PY, QP, S3, OK);
                       if (isr > 0)
                         for (unsigned int jj = 0; jj < nk; ++jj) {
                           const float lv = S3[jj] > 0 ? S3[jj] * isr : 1.0f, wp = aphi + lv * bpi, sp = std::sin(wp);
@@ -868,7 +856,7 @@ namespace mkfit::pixie {
                   });
             }
           }
-          if (!found || Ch.hole_always) {
+          if (!found) {
             if (c.holes + (c.st == 2) <= max_holes) {
               ++n_forwarded;
               f_j.push_back(j);

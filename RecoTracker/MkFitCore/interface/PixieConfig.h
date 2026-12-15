@@ -49,8 +49,6 @@ namespace mkfit::pixie {
     // the chain (SeedChain)
     int max_holes = 0;
     int max_holes_ot = 0;
-    int hole_always = 0;
-    int any_combination = 0;  // 1: search layer combinations without a window table (SeedChain::known_only = 0)
     int start_holes = -1;
     int lead_only = 0;
     int inner_ot_only = 0;
@@ -59,7 +57,6 @@ namespace mkfit::pixie {
     float gap_map_margin = -1;     // >= 0: the gap map (SensorGapMap) with this margin, cm
 
     // the batched finder (SeedChainFinder)
-    int d_mode = 0;
     float fk_score = 0;
     float fk_score_fwd = 0;
     float fk_eta_fwd = 99;
@@ -114,7 +111,7 @@ namespace mkfit::pixie {
     // dup_ns_merge: the seeds removed in that comparison give their hits to the kept seed too (dup_merge); 0: they don't
     int dup_ns_merge = 1;
     // dup_inner: both comparisons take each seed's helix from its inward fit over its hits, at its first hit
-    // (beamline_states() with at_first_hit), in the field at that hit (Config::bFieldFromZR()); a seed whose
+    // (beamline_states()), in the field at that hit (Config::bFieldFromZR()); a seed whose
     // inward fit fails keeps its state at the last hit. 0: from the forward fit's state at the last hit, in the
     // nominal field Config::Bfield. Added 2026-12-10: a file without it gets 0.
     int dup_inner = 0;
@@ -135,20 +132,17 @@ namespace mkfit::pixie {
     // The pixel fill (fill_pixels(), Pixie.h), after the outward extension. A seed with >= 3 pixel hits
     // takes, on each pixel layer it has no hit on, the best hit along its circle through its first, middle and last
     // pixel hits and its line z = z_first + cot s (s the transverse arc length from its first pixel hit), when the
-    // hit's score (d_rphi / s_rphi)^2 + (dq / s_q)^2 is below pix_fill_sig^2 (pix_fill_sig_disc^2 on the discs when
-    // > 0), with s_rphi = pix_fill_w[0] + pix_fill_w[1] / pT and s_q = pix_fill_w[2] + pix_fill_w[3] / pT in cm, pT in
+    // hit's score (d_rphi / s_rphi)^2 + (dq / s_q)^2 is below pix_fill_sig^2, with s_rphi = pix_fill_w[0] + pix_fill_w[1] / pT and s_q = pix_fill_w[2] + pix_fill_w[3] / pT in cm, pT in
     // GeV from the circle, dq in z (barrel) or r (discs). pix_fill 1: only between its first and last pixel hits; 2:
     // also beyond them. pix_fill_ov: also the best hit on another module of each pixel layer it has a hit on, its
     // own or one the fill just added (an overlap); 2: no overlap before its third layer. At most
     // Track::Status::kMaxSeedHits hits, the added ones of smallest s first; the pixel hits ordered by s, the
-    // outer-tracker hits after them; a seed that gained hits is refitted. pix_fill_dedup 1: the duplicate cleaning
-    // runs again after the fill. pix_fill 0: off. Added 2026-12-10: a file without these keys gets these defaults.
+    // outer-tracker hits after them; a seed that gained hits is refitted.
+    // pix_fill 0: off. Added 2026-12-10: a file without these keys gets these defaults.
     int pix_fill = 0;
     std::array<float, 4> pix_fill_w = {0.002f, 0.004f, 0.004f, 0.006f};
     float pix_fill_sig = 3;
-    float pix_fill_sig_disc = 0;
     int pix_fill_ov = 0;
-    int pix_fill_dedup = 0;
 
     // The outlier removal after the fill (drop_outliers(), Pixie.h), as refit_out_* of MkSeederAlpaka. A
     // seed with >= 5 hits, a pT of its state of at least refit_out_pt (GeV) and a chi2 above refit_out_chi2 is
@@ -179,44 +173,24 @@ namespace mkfit::pixie {
       // the quads' cleaning (dedup): the shared hits of two quads that are tagged count as one shared hit in total;
       // 1: a hit with any bit, 2: a hit with bit 0 and bit 1 or 2 (MkSeederAlpaka's dedup_mrg); 0: off
       int dedup = 0;
-      // 1: in the duplicate cleaning of the seeds (dup_*), a hit with bit 0 and bit 1 or 2 is not a shared hit
-      // (MkSeederAlpaka's mrg_share)
-      int share = 0;
     };
     Merged mrg;
 
-    // The seed fit (make_seeds(), Pixie.h): the state and covariance of a seed from its quad.
-    // mode 1: the helix through the first, a middle and the last hit, at the first hit, with the prior
-    //   prior_sigma (times prior_scale; sigma(1/pT) relative to the helix's own 1/pT), then the Kalman update
-    //   with each of the four hits on its module plane, with material; the state ends at the last hit.
-    //   pos_from_hit0: the position at hit 0 is the hit's own, with its covariance, and not updated with it.
-    // mode 0: the helix at the last hit with the fixed diagonal covariance fake_sigma, no update.
+    // The seed fit (make_seeds(), Pixie.h): the helix through the first, a middle and the last hit gives the state at
+    // the first hit with the diagonal covariance prior_sigma times prior_scale (sigma(1/pT) relative to the helix's
+    // 1/pT); the Kalman update with each hit, on its module plane and with material, takes it to the last hit.
     struct Fit {
-      int mode = 1;
       std::array<float, 6> prior_sigma = {1.0f, 1.0f, 1.0f, 1.0f, 0.03f, 0.03f};
       float prior_scale = 1.0f;
-      int pos_from_hit0 = 0;
-      std::array<float, 6> fake_sigma = {0.002f, 0.002f, 0.002f, 0.03f, 0.0015f, 0.0008f};
-      // beamline_state 1 (a test, for the phase-2 HLT): after the last step of pixie (beamline_states(),
-      // Pixie.h), each seed is fitted inward over its hits, from its state at the last hit with the covariance
-      // times bl_err_rescale, and the state at its first hit is propagated without material onto its last hit's
-      // module plane. The seed keeps its state at the last hit, but taken back to the beam line without material it
-      // gives the fit of all its hits at the first hit. At the HLT, LST's input (LSTInputProducer) and the pixel
-      // tracks for the vertices (TrackFromSeedProducer) read the seed's state at the beam line that way; the state
-      // of the forward fit, optimal at the last hit, is a poor one there. 0: off.
-      // Added 2026-10-23: a file without these keys gets these defaults.
-      int beamline_state = 0;
+      // beamline_states(): the inward fit starts from the state at the last hit with its covariance times this
       float bl_err_rescale = 100.f;
-      // neg_chi2 1: a fit with a negative chi2 increment at any hit fails, as one with a non-finite or negative
-      // variance does; such an increment means the covariance it came from is no longer positive definite. A quad
-      // whose forward fit fails is dropped; a seed whose refit (refit_seeds()) fails is left as it was; a
-      // seed whose inward fit (beamline_states()) fails keeps its forward state. 0: such a fit is kept, as
-      // before. Added 2026-12-11: a file without it gets 0.
+      // 1: a fit with a negative chi2 increment fails, as one with a non-finite or negative variance does: a quad whose
+      // fit fails is dropped, a seed whose refit or inward fit fails keeps its state
       int neg_chi2 = 0;
     };
     Fit fit;
 
-    // throws if the file cannot be read, has a key that is not a setting, or lacks a setting added before 2026-10-06
+    // throws if the file cannot be read, lacks a setting, or has a key that is not one
     void load(const std::string &json_file);
     void save(const std::string &json_file) const;
     std::string dump() const;  // the JSON, for printouts
