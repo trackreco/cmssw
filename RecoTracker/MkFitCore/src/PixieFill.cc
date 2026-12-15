@@ -1,7 +1,7 @@
-// The pixel fill of pixie's seeds (fill_pixels(), Pixie.h), after the pixel fill of MkSeederAlpaka
-// (fillPixelHits): a seed takes pixel hits along its circle on the pixel layers it has no hit on, and overlap hits on
-// other modules, so that it carries the pixel hits its particle left. Everything is in pixie's beam-relative
-// transverse frame (SeedStructures.h); the hits are fetched from pixie's binned pixel layers.
+// The pixel fill of pixie's seeds (fill_pixels(), Pixie.h): a seed takes pixel hits along its circle on the pixel
+// layers it has no hit on, and overlap hits on other modules, so that it carries the pixel hits its particle left.
+// Everything is in pixie's beam-relative transverse frame (SeedStructures.h); the hits are fetched from pixie's
+// binned pixel layers.
 
 #include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/Config.h"

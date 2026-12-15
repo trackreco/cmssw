@@ -26,10 +26,6 @@
 // its SeedingParams, and its window tables were fitted for one population of
 // tracks. The crossing envelopes, SeedLayerEnvelopes, are geometry only and are
 // shared between passes.
-//
-// Moved from branch mkfit-seeding of mkFit-external (SeedSurf.h: SurfParams,
-// the crossing part of SurfOwnership, the configuration part of SurfChain, and
-// the stage b fetch with its double-precision helpers) on 2026-10-01.
 
 #include "RecoTracker/MkFitCore/interface/SeedStructures.h"
 #include "RecoTracker/MkFitCore/interface/TrackerInfo.h"

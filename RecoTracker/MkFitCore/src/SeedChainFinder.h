@@ -1,21 +1,16 @@
 #ifndef RecoTracker_MkFitCore_src_SeedChainFinder_h
 #define RecoTracker_MkFitCore_src_SeedChainFinder_h
 
-// SeedChainFinder: the feed-forward chain (SeedChain.h) in float, batched. It was
-// SurfChainBatch on branch mkfit-seeding of mkFit-external, moved on 2026-10-01; the
-// double-precision reference finder, SurfChain, stays there and runs the same configuration:
-// the chain order, the start pairs, the window tables and the crossing envelopes all come
-// from a set-up SeedChain.  Accepted by `seedsurf --margins` against the reference's
-// list, not by list identity.
+// SeedChainFinder: the feed-forward chain (SeedChain.h) in float, batched. The chain order, the start pairs, the
+// window tables and the crossing envelopes come from a set-up SeedChain.
 //
-// What differs from SurfChain::run:
+// How it runs:
 //   - a candidate is 28 bytes: three hit indices, three chain positions, holes,
 //     the target's crossing state and its r-z line (z0, cot) in float;
 //   - each stage takes the candidates of one target layer in blocks, and the
 //     r-z crossing tests (holes before b, the next crossed layer) run over the
 //     block as lanes, one layer at a time;
-//   - stages b, c and d cut in float on the layer's struct-of-arrays, with no
-//     double confirm.
+//   - stages b, c and d cut in float on the layer's struct-of-arrays.
 //
 // Stage d predicts the helix at each hit's own qbar directly, from one point:
 // the circle through a, b, c as curvature k, point c and the tangent at c.
@@ -45,7 +40,7 @@ namespace mkfit::pixie {
   namespace seedchain {
     constexpr float kPi = 3.14159265358979323846f;
     constexpr float k2Pi = 6.28318530717959f, kInv2Pi = 0.159154943091895f;
-    // the time-stamp counter, for --chain-phases; 0 where there is none
+    // the time-stamp counter, for the timing of the phases; 0 where there is none
     inline unsigned long long cycles() {
 #if defined(__x86_64__) || defined(__i386__)
       return __builtin_ia32_rdtsc();
@@ -256,7 +251,7 @@ namespace mkfit::pixie {
     unsigned long long cyc_c = 0, cyc_d = 0;
     bool phases = false;
 
-    // Fake rejection (README "Fakes"), each off by default.
+    // Fake rejection, each off by default.
     // fk_score > 0: a quad needs its residual score, (dq_c/w)^2 + (dphi_c/w)^2 + (dphi_d/w)^2 + (dq_d/w)^2
     //   with each residual over its own window, below fk_score. Stage c drops a triplet whose c part
     //   alone reaches it, and stage d adds the d part.
@@ -311,7 +306,7 @@ namespace mkfit::pixie {
     std::map<int, GapRay> gap_ray_;
     static constexpr int kGapNphi = 2048;
 
-    // --chain-fast-check: called for every hit stage d predicts, with the candidate, the layers, the target's
+    // d_check, if set: called for every hit stage d predicts, with the candidate, the layers, the target's
     // kind and qbar, and the float prediction (ok, x, y, q) with its windows (wq, wphi); while it is set,
     // stage d takes every fetched hit through the exact prediction (no q pre-filter)
     std::function<void(
@@ -415,8 +410,8 @@ namespace mkfit::pixie {
     // The hit on barrel layer LP closest to the helix H (through b, c, d), by the score
     // (dphi / sphi)^2 + (dz / sz)^2 with sphi = 0.0005 + 3.2e-3 / pT and sz = 0.075 + 0.0316 / pT (pT >= 0.5),
     // among the hits fetched within fphi and fz of the prediction at the layer's two edges. Returns the hit (in the
-    // layer's sorted order), -1 if none, -2 if H does not reach the layer or reaches it outside its z range; zmid: the helix's z at the middle
-    // of the two edges; dphi, dz, score: the best hit's.
+    // layer's sorted order), -1 if none, -2 if H does not reach the layer or reaches it outside its z range; zmid:
+    // the helix's z at the middle of the two edges; dphi, dz, score: the best hit's.
     static int next_hit(const SeedLayerOfHits &LP,
                         const seedchain::HelixF &H,
                         float pte,
