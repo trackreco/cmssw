@@ -141,7 +141,6 @@ namespace mkfit::pixie {
     const BeamSpot &bs = layers.front()->m_bs;
     auto hit_of = [&](int lyr, int idx) -> const Hit & { return (*src[lyr].hits)[idx]; };
     const float sig2 = cfg.pix_fill_sig * cfg.pix_fill_sig;
-    const float sig2_disc = cfg.pix_fill_sig_disc > 0 ? cfg.pix_fill_sig_disc * cfg.pix_fill_sig_disc : sig2;
 
     std::vector<int> which;
     std::vector<std::vector<HitOnTrack>> hits;
@@ -206,7 +205,6 @@ namespace mkfit::pixie {
           continue;
         const float s_lo = has ? -2.f : 0.f;
         const bool disc = !li.is_barrel();
-        const float sig2l = disc ? sig2_disc : sig2;
         // the straight-line pre-check
         if (disc) {
           if (std::abs(cot) < 1e-6f)
@@ -269,7 +267,7 @@ namespace mkfit::pixie {
                            dq = hz - (Az + cot * ps);
                          }
                          const float sc = fill_score(L->m_x[k], L->m_y[k], px, py, dq, srp, sq);
-                         if (!(sc < sig2l))
+                         if (!(sc < sig2))
                            return;
                          const int idx = L->m_orig[k];
                          for (const PixHit &p : pix)

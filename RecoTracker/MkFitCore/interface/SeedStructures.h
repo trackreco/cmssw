@@ -230,11 +230,7 @@ namespace mkfit::pixie {
     std::vector<unsigned char> m_mrg;
     // the same in the order of the layer's hits as fill() took them (SeedLayerHits position k)
     std::vector<unsigned char> m_mrg_src;
-    // the tagged hits (nonzero tag) by their index in the HitVec, as (index, tag), sorted by index
-    std::vector<std::pair<unsigned int, unsigned char>> m_mrg_by_index;
     SeedMergedTag m_mrg_cfg;
-    // the tag of hit index (the index into the HitVec the layer's hits come from); 0 when untagged or the tag is off
-    unsigned char merged_tag_of(unsigned int index) const;
     // r and phi of each hit as the double-precision finders compute them from the float x, y: only
     // with m_with_double; without it the finders take the float r and phi
     std::vector<double> m_pr, m_pphi;
@@ -279,11 +275,6 @@ namespace mkfit::pixie {
 
     void set_with_double(bool wd);
     void set_merged_tag(const SeedMergedTag &mt);
-    // the merged-cluster tag of hit index on layer l (SeedLayerOfHits::merged_tag_of()); 0 for a layer not filled
-    unsigned char merged_tag(int l, unsigned int index) const {
-      const SeedLayerOfHits *L = layer(l);
-      return L ? L->merged_tag_of(index) : 0;
-    }
     // layer_hits: the event's HitVecs, indexed by mkFit layer id
     void fill(const SeedHitSource &src, const BeamSpot &bs);
     void fill(const std::vector<HitVec> &layer_hits, const BeamSpot &bs) { fill(seed_hit_source(layer_hits), bs); }

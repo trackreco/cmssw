@@ -49,16 +49,8 @@ namespace mkfit::pixie {
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::EtaWin, lo, hi, aphi, bphi, aq, bq)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Pattern, layers, win, bwin, sref, eta_win)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::ShapeWin, layer, bin_width, lo, hi)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Merged, tag, q_mpv, q, dsx, dsy, shape, dedup, share)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Fit,
-                                     mode,
-                                     prior_sigma,
-                                     prior_scale,
-                                     pos_from_hit0,
-                                     fake_sigma,
-                                     beamline_state,
-                                     bl_err_rescale,
-                                     neg_chi2)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Merged, tag, q_mpv, q, dsx, dsy, shape, dedup)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Fit, prior_sigma, prior_scale, bl_err_rescale, neg_chi2)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE_2(PixieConfig,
                                        (pt_min,
                                         d0_max,
@@ -72,15 +64,12 @@ namespace mkfit::pixie {
                                         patterns,
                                         max_holes,
                                         max_holes_ot,
-                                        hole_always,
-                                        any_combination,
                                         start_holes,
                                         lead_only,
                                         inner_ot_only,
                                         start_gap,
                                         crossing_margin,
                                         gap_map_margin,
-                                        d_mode,
                                         fk_score,
                                         fk_score_fwd,
                                         fk_eta_fwd,
@@ -117,9 +106,7 @@ namespace mkfit::pixie {
                                         pix_fill,
                                         pix_fill_w,
                                         pix_fill_sig,
-                                        pix_fill_sig_disc,
                                         pix_fill_ov,
-                                        pix_fill_dedup,
                                         refit_out_pt,
                                         refit_out_chi2,
                                         refit_out_n,
@@ -145,14 +132,10 @@ namespace mkfit::pixie {
     std::ifstream ifs(json_file);
     if (!ifs)
       throw std::runtime_error("PixieConfig::load: cannot open '" + json_file + "'");
-    // every member must be present: a file that misses one is a file written for another version. The members
-    // added after the working point 2026-10-06-transwin are the exception: a file without them gets the default,
-    // which is the behaviour before them.
+    // every member must be present (from_json throws otherwise), and every key must be a member
     nlohmann::ordered_json j = nlohmann::ordered_json::parse(ifs);
     const nlohmann::ordered_json defaults = PixieConfig();
-    // a key that is not a member is an error: nlohmann's from_json ignores it, so a misspelt key or a file written for
-    // another seeder would otherwise load with defaults in its place. The structs in arrays are checked against a
-    // default one, as the default arrays can be empty.
+    // from_json ignores keys that are not members; the structs in arrays are checked against a default one
     std::vector<std::string> unknown;
     unknown_keys(j, defaults, "", unknown);
     const nlohmann::ordered_json pattern = Pattern(), eta_win = EtaWin(), shape_win = ShapeWin();
@@ -178,24 +161,6 @@ namespace mkfit::pixie {
         list += (list.empty() ? "" : ", ") + k;
       throw std::runtime_error("PixieConfig::load: '" + json_file + "' has keys that are not settings: " + list);
     }
-    for (const char *key :
-         {"fk_ot1",       "fk_ot1_eta",        "fk_ot1_gate", "fk_ot2_sig",     "fk_ot2_gate",     "dup_sig",
-          "dup_shared",   "dup_dphi",          "dup_dz",      "dup_merge",      "dup_noshare_eta", "dup_deta",
-          "dup_ns_sig",   "dup_ns_dphi",       "dup_ns_dz",   "dup_ns_merge",   "dup_inner",       "ext_ot",
-          "ext_sig",      "ext_eta",           "ext_nlay",    "ext_any",        "pix_fill",        "pix_fill_w",
-          "pix_fill_sig", "pix_fill_sig_disc", "pix_fill_ov", "pix_fill_dedup", "refit_out_pt",    "refit_out_chi2",
-          "refit_out_n",  "dedup_hpt",         "dedup_hpt_pt"})
-      if (!j.contains(key))
-        j[key] = defaults[key];
-    if (!j.contains("mrg"))
-      j["mrg"] = defaults["mrg"];
-    for (const char *key : {"tag", "q_mpv", "q", "dsx", "dsy", "shape", "dedup", "share"})
-      if (!j["mrg"].contains(key))
-        j["mrg"][key] = defaults["mrg"][key];
-    if (j.contains("fit"))
-      for (const char *key : {"beamline_state", "bl_err_rescale", "neg_chi2"})
-        if (!j["fit"].contains(key))
-          j["fit"][key] = defaults["fit"][key];
     *this = j.get<PixieConfig>();
   }
 

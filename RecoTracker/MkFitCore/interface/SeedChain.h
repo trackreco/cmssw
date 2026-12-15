@@ -270,10 +270,8 @@ namespace mkfit::pixie {
     std::map<std::array<int, 4>, DW> win_d;
     SeedingParams P;
     int max_holes = 1;
-    int hole_always = 0;    // 1: also forward a candidate that found hits (a hole in competition)
     int start_holes = -1;   // holes allowed in the start doublet (< 0: max_holes); 0 = start on the first two crossed
     int lead_only = 0;      // 1: the start's holes may only LEAD (a later start), a and b consecutive crossings
-    int known_only = 1;     // search a target only for a layer combination with a window table; else move on
     int max_holes_ot = 0;   // holes a candidate may carry into an outer-tracker layer: 0 = OT1-P only
                             // where the pixels have a geometric gap, not after a missed hit
     int inner_ot_only = 0;  // 1: a candidate with a hole charged after its start (a missed pixel hit) may

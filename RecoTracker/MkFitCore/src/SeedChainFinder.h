@@ -209,103 +209,8 @@ namespace mkfit::pixie {
           for (int j = 0; j < nk; ++j)
             ok[j] = at(disc, u[j], px[j], py[j], q[j], s3[j]);
       }
-
-      // --chain-batch-d 1: Hermite3D's one-point mode, the Taylor cubic of the
-      // helix about c in the transverse arc s,
-      //   P(s) = c + t (s - k^2 s^3 / 6) + n k s^2 / 2,
-      // truncation ~ R_c (k s)^4 / 24. Barrel: |P(s)| = r by Newton from the
-      // straight line; disc: s from z, which is exact (z is linear in s).
-      void cubic1(float s, float &x, float &y, float &dx, float &dy) const {
-        const float nx = -ty, ny = tx, ks = k * s;
-        const float a = s * (1 - ks * ks * (1.f / 6)), b = 0.5f * ks * s;
-        x = cx + a * tx + b * nx, y = cy + a * ty + b * ny;
-        const float da = 1 - 0.5f * ks * ks;
-        dx = da * tx + ks * nx, dy = da * ty + ks * ny;
-      }
-      bool at1(bool disc, float u, float &px, float &py, float &q, float &s3) const {
-        float s, dx, dy;
-        if (disc) {
-          if (std::abs(cot) < 1e-9f)
-            return false;
-          s = (u - cz) / cot;
-          if (s <= 0)
-            return false;
-          cubic1(s, px, py, dx, dy);
-          q = std::sqrt(px * px + py * py);
-        } else {
-          const float ct = cx * tx + cy * ty, d = ct * ct - c2 + u * u;
-          if (d < 0)
-            return false;
-          s = -ct + std::sqrt(d);
-          for (int it = 0; it < 3; ++it) {
-            cubic1(s, px, py, dx, dy);
-            s -= (px * px + py * py - u * u) / (2 * (px * dx + py * dy));
-          }
-          cubic1(s, px, py, dx, dy);
-          q = cz + cot * s;
-        }
-        s3 = s * std::sqrt(1 + cot * cot);
-        return s > 0;
-      }
     };
 
-    // --chain-batch-d 2: Hermite3D's two-point mode across the target slab. The
-    // helix at the slab's two qbar edges (at(), exact), the cubic in t through
-    // both points with the tangents scaled by the transverse arc L between them,
-    // truncation ~ R_c (k L)^4 / 384. z and the arc are linear in t. Barrel:
-    // |H(t)| = r by Newton from t linear in r; disc: t from z, exact.
-    struct Hermite2F {
-      float ax[4], ay[4], z0 = 0, dz = 0, s0 = 0, L = 0, u0 = 0, du = 0, sq = 1;
-      bool ok = false;
-      void make(const HelixF &H, bool disc, float u0_, float u1_) {
-        float x0, y0, q0, a0, x1, y1, q1, a1;
-        ok = H.ok && H.at(disc, u0_, x0, y0, q0, a0) && H.at(disc, u1_, x1, y1, q1, a1);
-        if (!ok)
-          return;
-        sq = std::sqrt(1 + H.cot * H.cot);
-        s0 = a0 / sq, L = (a1 - a0) / sq;
-        ok = L > 1e-4f;
-        if (!ok)
-          return;
-        // tangents: t turned by k s
-        float sc, c0, sn0, c1, sn1;
-        sinc_cs(H.k * s0, sc, c0, sn0);
-        sinc_cs(H.k * (s0 + L), sc, c1, sn1);
-        const float t0x = H.tx * c0 - H.ty * sn0, t0y = H.tx * sn0 + H.ty * c0;
-        const float t1x = H.tx * c1 - H.ty * sn1, t1y = H.tx * sn1 + H.ty * c1;
-        auto coef = [&](float p0, float d0, float p1, float d1, float *a) {
-          a[0] = p0, a[1] = d0, a[2] = 3 * (p1 - p0) - 2 * d0 - d1, a[3] = 2 * (p0 - p1) + d0 + d1;
-        };
-        coef(x0, L * t0x, x1, L * t1x, ax);
-        coef(y0, L * t0y, y1, L * t1y, ay);
-        z0 = H.cz + H.cot * s0, dz = H.cot * L;
-        u0 = u0_, du = u1_ - u0_;
-      }
-      void eval(float t, float &x, float &y, float &dx, float &dy) const {
-        x = ((ax[3] * t + ax[2]) * t + ax[1]) * t + ax[0];
-        y = ((ay[3] * t + ay[2]) * t + ay[1]) * t + ay[0];
-        dx = (3 * ax[3] * t + 2 * ax[2]) * t + ax[1];
-        dy = (3 * ay[3] * t + 2 * ay[2]) * t + ay[1];
-      }
-      bool at(bool disc, float u, float &px, float &py, float &q, float &s3) const {
-        float t, dx, dy;
-        if (disc) {
-          t = (u - z0) / dz;
-          eval(t, px, py, dx, dy);
-          q = std::sqrt(px * px + py * py);
-        } else {
-          t = (u - u0) / du;
-          for (int it = 0; it < 3; ++it) {
-            eval(t, px, py, dx, dy);
-            t -= (px * px + py * py - u * u) / (2 * (px * dx + py * dy));
-          }
-          eval(t, px, py, dx, dy);
-          q = z0 + dz * t;
-        }
-        s3 = (s0 + L * t) * sq;
-        return s3 > 0;
-      }
-    };
   }  // namespace seedchain
 
   struct SeedCand {
@@ -350,7 +255,6 @@ namespace mkfit::pixie {
     double t_start = 0;
     unsigned long long cyc_c = 0, cyc_d = 0;
     bool phases = false;
-    int d_mode = 0;  // stage d prediction: 0 direct from c, 1 one-point cubic, 2 two-point Hermite across the slab
 
     // Fake rejection (README "Fakes"), each off by default.
     // fk_score > 0: a quad needs its residual score, (dq_c/w)^2 + (dphi_c/w)^2 + (dphi_d/w)^2 + (dq_d/w)^2
