@@ -11,7 +11,7 @@
 // and seed() then runs a whole event: this is the path CMSSW takes. Or the caller
 // sets up the two passes itself and hands them to setup(), the finders' fake cuts
 // through finder() and the layers through hits(), and calls fill(), find() and
-// clean() (the standalone research driver).
+// clean().
 
 #include "RecoTracker/MkFitCore/interface/SeedStructures.h"
 #include "RecoTracker/MkFitCore/interface/PixieConfig.h"
@@ -152,9 +152,9 @@ namespace mkfit::pixie {
     // the two passes: plus for the +z side, minus for the -z side
     void setup(SeedChain &plus, SeedChain &minus);
 
-    // Builds pixie from cfg, as seedsurf builds it from its options: the patterns (+z disc ones also
-    // mirrored to -z), the layers they and the chain use, the envelopes, the two chains with the patterns'
-    // window tables, the gap map, and the finders' fake cuts. ti must outlive this QuadFinder.
+    // Builds pixie from cfg: the patterns (+z disc ones also mirrored to -z), the layers they and the chain use, the
+    // envelopes, the two chains with the patterns' window tables, the gap map, and the finders' fake cuts. ti must
+    // outlive this QuadFinder.
     void configure(const PixieConfig &cfg, const TrackerInfo &ti);
     const PixieConfig &config() const { return m_cfg; }
 

@@ -13,8 +13,8 @@
 
 #include <exception>
 
-// pixie's configuration (mkfit::pixie::PixieConfig) from a JSON file, as MkFitIterationConfigESProducer
-// does for an iteration. The file is what `seedsurf --write-config` writes for a working point.
+// pixie's configuration (mkfit::pixie::PixieConfig) from a JSON file, as MkFitIterationConfigESProducer does for
+// an iteration.
 class MkFitPixieConfigESProducer : public edm::ESProducer {
 public:
   MkFitPixieConfigESProducer(const edm::ParameterSet &iConfig);

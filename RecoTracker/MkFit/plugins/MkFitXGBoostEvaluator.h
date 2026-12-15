@@ -16,9 +16,8 @@
 // (node h's children are 2h + 1 and 2h + 2) and its 2^depth leaves, tree after tree. A leaf of the model above
 // that depth becomes a padding split that always goes left, with the leaf's value in every leaf below it. A seed
 // then takes exactly depth steps per tree, each without a branch on the data, and kBatch seeds go through each
-// tree together; the trees as xgboost saves them, walked one seed at a time, cost 4.7 times as much on phi3
-// (2026-11-13). The leaves are summed in tree order, in double, from the base margin, as before: the same leaf of
-// every tree and the same sum, so the scores are unchanged bit for bit.
+// tree together. The leaves are summed in tree order, in double, from the base margin; the padding does not change
+// the leaf a seed reaches, so the scores are those of the trees as saved.
 
 #include <cstdint>
 #include <cstring>

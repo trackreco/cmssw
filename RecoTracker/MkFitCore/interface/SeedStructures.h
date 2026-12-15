@@ -95,10 +95,10 @@ namespace mkfit::pixie {
   // (ia, ib, ic, id): ORIGINAL hit indices, into the HitVec each layer's hits come from (SeedLayerHits).
   using SeedQuad = std::array<unsigned int, 4>;
 
-  // The hits of one layer, as pixie takes them: n indices into an external HitVec. In the standalone
-  // build every layer has its own HitVec and idx is null (hit k is index k); in CMSSW the pixel and the
-  // outer-tracker hits are one HitVec each, indexed by cluster, and idx lists the layer's clusters, so
-  // that a quad carries cluster indices, as every mkFit seed and track in CMSSW does.
+  // The hits of one layer, as pixie takes them: n indices into an external HitVec. With idx null, hit k is index k
+  // (a HitVec per layer); in CMSSW the pixel and the outer-tracker hits are one HitVec each, indexed by cluster, and
+  // idx lists the layer's clusters, so that a quad carries cluster indices, as every mkFit seed and track in CMSSW
+  // does.
   struct SeedLayerHits {
     const HitVec *hits = nullptr;
     const unsigned int *idx = nullptr;
@@ -107,7 +107,7 @@ namespace mkfit::pixie {
   };
   // by mkFit layer id; a layer pixie does not use may be left empty
   using SeedHitSource = std::vector<SeedLayerHits>;
-  // one HitVec per layer, every hit of it (the standalone layout)
+  // one HitVec per layer, every hit of it
   inline SeedHitSource seed_hit_source(const std::vector<HitVec> &layer_hits) {
     SeedHitSource s(layer_hits.size());
     for (size_t l = 0; l < layer_hits.size(); ++l)
@@ -130,7 +130,7 @@ namespace mkfit::pixie {
 
   class SeedLayerOfHits {
   public:
-    // phi N-bins: 2^11 = 2048, 3.07 mrad (measured: 11 and 12 bits equal, 10 slower)
+    // phi N-bins: 2^11 = 2048, 3.07 mrad
     static constexpr int c_phi_nbits = 11;
     using AxPhi = axis_pow2_u1<float, unsigned short, 16, c_phi_nbits>;
     using AxQ = axis<float, unsigned short, 16, 8>;

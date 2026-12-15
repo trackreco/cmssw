@@ -1,5 +1,4 @@
-// The seed fit of pixie's quads (make_seeds(), Pixie.h). Moved from the standalone
-// Shell::MakeSeederSeeds() so that CMSSW makes the same seeds.
+// The seed fit of pixie's quads (make_seeds(), Pixie.h).
 
 #include "RecoTracker/MkFitCore/interface/Pixie.h"
 #include "RecoTracker/MkFitCore/interface/Config.h"
