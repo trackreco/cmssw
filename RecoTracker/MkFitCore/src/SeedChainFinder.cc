@@ -756,8 +756,7 @@ namespace mkfit::pixie {
                                 T->m_orig[kd]}});
                 if (score_out_) {
                   // the cleaning score, (dq_c / q_c)^2 + (dphi_d / wphi_d)^2 + (dq_d / wq_d)^2, with the
-                  // pattern's own windows, no |eta| slices and no lever arm (surf_eval in seedsurf.cc
-                  // computes the same in double)
+                  // pattern's own windows, no |eta| slices and no lever arm
                   const SeedLayerOfHits &La = *lay[c.pos[0]], &Lb = *lay[c.pos[1]], &Lc = *lay[c.pos[2]];
                   const bool dc = Lc.m_disc;
                   const unsigned ka = c.k[0], kb = c.k[1], kc = c.k[2];
@@ -778,9 +777,9 @@ namespace mkfit::pixie {
                 if (fake_out_)
                   fake_out_->push_back(c.sc + fk_d);
               };
-              // the q pre-filter (direct mode): q as a quadratic in qbar through the predictions at the two
-              // edges and the middle, which K2c measured within 2 % of the window; a hit off it by more than
-              // 1.1 x the window + 20 um is skipped, the others get the exact prediction, one at a time
+              // the q pre-filter: q as a quadratic in qbar through the predictions at the two edges and the
+              // middle; a hit off it by more than 1.1 x the window + 20 um is skipped, the others get the exact
+              // prediction, one at a time
               float xm, ym, qm = 0, sm = -1;
               const float um = 0.5f * (u0 + u1), ihh = 2.0f / (u1 - u0);
               const bool pre = !d_check && ok0 && ok1 && pred(um, xm, ym, qm, sm);

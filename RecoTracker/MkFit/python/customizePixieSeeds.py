@@ -10,11 +10,10 @@ def customizePixieSeeds(process, config = 'RecoTracker/MkFit/data/mkfit-phase2-p
     seeds with their seed quality (MkFitSeedWrapper). The modules are added to InitialStepTask and run only when
     something consumes the label, e.g. process.lstInputProducer.pixelSeeds = ['mkFitPixieSeeds'].
 
-    A seed has 4 hits: pixel hits, and an OT1-P (outer-tracker layer 1, PS module P sensor) hit where a pixel
-    layer is missing.
+    A seed starts from 4 hits: pixel hits, and an OT1-P (outer-tracker layer 1, PS module P sensor) hit where a
+    pixel layer is missing; the outward extension and the pixel fill of the configuration add hits.
 
-    config: pixie's configuration (mkfit::pixie::PixieConfig JSON); the default is working point
-    2026-10-06-transwin of the trackreco mkfit-seeding branch."""
+    config: pixie's configuration (mkfit::pixie::PixieConfig JSON); the default is the HLT working point."""
     from RecoTracker.MkFit.mkFitPixieConfigESProducer_cfi import mkFitPixieConfigESProducer as _config
     from RecoTracker.MkFit.mkFitPixieProducer_cfi import mkFitPixieProducer as _pixie
     from RecoTracker.MkFit.mkFitTrajectorySeedConverter_cfi import mkFitTrajectorySeedConverter as _converter

@@ -2,8 +2,7 @@
 #define RecoTracker_MkFitCore_interface_PixieConfig_h
 
 // PixieConfig: every setting of pixie (QuadFinder with the batched chain finder), in one struct that
-// QuadFinder::configure() builds pixie from. It is read from and written to JSON; the standalone driver
-// (seedsurf --write-config) produces it from its command-line options, and the CMSSW ESProducer reads it.
+// QuadFinder::configure() builds pixie from, read from and written to JSON (MkFitPixieConfigESProducer reads it).
 //
 // The defaults are SeedingParams' and SeedChainFinder's own; a working point sets what it needs.
 
@@ -72,7 +71,6 @@ namespace mkfit::pixie {
     // fk_score > 0 or fk_shape) is >= fk_ot1_gate; 0: every quad.
     // fk_ot2_sig > 0: in the OT2-P check (fk_ot2 > 0), the best hit also needs next_hit()'s score below
     // fk_ot2_sig^2, for quads whose fake score is >= fk_ot2_gate. 0: off.
-    // Added after the working point 2026-10-06-transwin: a file without these keys gets these defaults.
     float fk_ot1 = 0;
     float fk_ot1_eta = 99;
     float fk_ot1_gate = 0;
@@ -82,8 +80,7 @@ namespace mkfit::pixie {
     // the cleaning: drop a quad sharing >= dedup hits with a better kept one; 0: off
     int dedup = 0;
     // dedup_hpt > 0: two quads whose pTs (the circle through their first, third and fourth hit) are both >=
-    // dedup_hpt_pt (GeV) need dedup_hpt shared hits for the worse to be dropped (MkSeederAlpaka's dedup_hpt). Added
-    // 2026-12-12: a file without these keys gets these defaults.
+    // dedup_hpt_pt (GeV) need dedup_hpt shared hits for the worse to be dropped.
     int dedup_hpt = 0;
     float dedup_hpt_pt = 10;
 
@@ -92,7 +89,6 @@ namespace mkfit::pixie {
     // cot(theta) within dup_sig sigma (the two seeds' fit errors added), phi and z at the point
     // of closest approach to the beam line within dup_dphi (rad) and dup_dz (cm). Better: fewer outer-tracker
     // hits, then the lower cleaning score. dup_sig 0: off.
-    // Added 2026-10-17: a file without these keys gets these defaults.
     float dup_sig = 0;
     int dup_shared = 1;
     float dup_dphi = 0.05f;
@@ -108,19 +104,20 @@ namespace mkfit::pixie {
     float dup_ns_sig = 0;
     float dup_ns_dphi = 0;
     float dup_ns_dz = 0;
-    // dup_ns_merge: the seeds removed in that comparison give their hits to the kept seed too (dup_merge); 0: they don't
+    // dup_ns_merge: the seeds removed in that comparison give their hits to the kept seed too (dup_merge); 0: they
+    // don't
     int dup_ns_merge = 1;
     // dup_inner: both comparisons take each seed's helix from its inward fit over its hits, at its first hit
     // (beamline_states()), in the field at that hit (Config::bFieldFromZR()); a seed whose
     // inward fit fails keeps its state at the last hit. 0: from the forward fit's state at the last hit, in the
-    // nominal field Config::Bfield. Added 2026-12-10: a file without it gets 0.
+    // nominal field Config::Bfield.
     int dup_inner = 0;
 
     // The outward extension of barrel seeds (extend_seeds(), Pixie.h), after the duplicate cleaning: a
     // seed whose hits are all in the pixel barrel or OT1-P (layers 0-4), with |eta| < ext_eta, takes the best hit
     // on each of OT1-P, OT2-P and OT3-P beyond its last hit, for the helix through its last three hits, when the
     // hit's score (dphi / sphi)^2 + (dz / sz)^2 (the sigmas of the OT1-P check) is below ext_sig^2, and is refitted.
-    // ext_ot 0: off. Added 2026-10-18: a file without these keys gets these defaults.
+    // ext_ot 0: off.
     int ext_ot = 0;
     float ext_sig = 3;
     float ext_eta = 99;
@@ -129,39 +126,37 @@ namespace mkfit::pixie {
     // ext_any: also seeds with hits in the pixel discs (the transition region), not only in the pixel barrel and OT1-P
     int ext_any = 0;
 
-    // The pixel fill (fill_pixels(), Pixie.h), after the outward extension. A seed with >= 3 pixel hits
-    // takes, on each pixel layer it has no hit on, the best hit along its circle through its first, middle and last
-    // pixel hits and its line z = z_first + cot s (s the transverse arc length from its first pixel hit), when the
-    // hit's score (d_rphi / s_rphi)^2 + (dq / s_q)^2 is below pix_fill_sig^2, with s_rphi = pix_fill_w[0] + pix_fill_w[1] / pT and s_q = pix_fill_w[2] + pix_fill_w[3] / pT in cm, pT in
-    // GeV from the circle, dq in z (barrel) or r (discs). pix_fill 1: only between its first and last pixel hits; 2:
-    // also beyond them. pix_fill_ov: also the best hit on another module of each pixel layer it has a hit on, its
-    // own or one the fill just added (an overlap); 2: no overlap before its third layer. At most
-    // Track::Status::kMaxSeedHits hits, the added ones of smallest s first; the pixel hits ordered by s, the
-    // outer-tracker hits after them; a seed that gained hits is refitted.
-    // pix_fill 0: off. Added 2026-12-10: a file without these keys gets these defaults.
+    // The pixel fill (fill_pixels(), Pixie.h), after the outward extension. A seed with >= 3 pixel hits takes, on each
+    // pixel layer it has no hit on, the best hit along its circle through its first, middle and last pixel hits and
+    // its line z = z_first + cot s (s the transverse arc length from its first pixel hit), when the hit's score
+    // (d_rphi / s_rphi)^2 + (dq / s_q)^2 is below pix_fill_sig^2, with s_rphi = pix_fill_w[0] + pix_fill_w[1] / pT and
+    // s_q = pix_fill_w[2] + pix_fill_w[3] / pT in cm, pT in GeV from the circle, dq in z (barrel) or r (discs).
+    // pix_fill 1: only between its first and last pixel hits; 2: also beyond them. pix_fill_ov: also the best hit on
+    // another module of each pixel layer it has a hit on, its own or one the fill just added (an overlap); 2: no
+    // overlap before its third layer. At most Track::Status::kMaxSeedHits hits, the added ones of smallest s first;
+    // the pixel hits ordered by s, the outer-tracker hits after them; a seed that gained hits is refitted. pix_fill 0:
+    // off.
     int pix_fill = 0;
     std::array<float, 4> pix_fill_w = {0.002f, 0.004f, 0.004f, 0.006f};
     float pix_fill_sig = 3;
     int pix_fill_ov = 0;
 
-    // The outlier removal after the fill (drop_outliers(), Pixie.h), as refit_out_* of MkSeederAlpaka. A
+    // The outlier removal after the fill (drop_outliers(), Pixie.h). A
     // seed with >= 5 hits, a pT of its state of at least refit_out_pt (GeV) and a chi2 above refit_out_chi2 is
     // refitted without each of its droppable hits in turn (an outer-tracker hit, or a pixel hit when it has >= 4
     // pixel hits). The hit whose removal lowers the chi2 most, by more than refit_out_chi2, is dropped and the seed
-    // takes that fit. Repeated while the seed has >= 5 hits, at most refit_out_n times. refit_out_pt 0: off. Added
-    // 2026-12-12: a file without these keys gets these defaults.
+    // takes that fit. Repeated while the seed has >= 5 hits, at most refit_out_n times. refit_out_pt 0: off.
     float refit_out_pt = 0;
     float refit_out_chi2 = 25;
     int refit_out_n = 2;
 
-    // Merged-cluster candidates (JSON object "mrg"; the mrg_* keys of MkSeederAlpaka without the prefix), as
+    // Merged-cluster candidates (JSON object "mrg"), as
     // SeedLayerOfHits::m_mrg: a pixel hit whose cluster has more charge per path length, or is longer, than one
     // particle crossing the module on the line from the beam spot gives. Bit 0: the charge per path length
     // (Hit::pixelChargePerCM() times the thickness over the path) at or above q x q_mpv; bit 1: the size along the
     // module's x (Hit::spanRows()) minus the expected, thickness |l_x / l_z| / pitch_x with l the line in the
     // module frame, at or above dsx; bit 2: the same along y (Hit::spanCols()) with dsy. A bit needs its input: the
-    // charge, or the pitch (ModuleShape, 0 in a geometry read from a file). Added 2026-12-12: a file without these
-    // keys gets these defaults.
+    // charge, or the pitch (ModuleShape, 0 in a geometry read from a file).
     struct Merged {
       int tag = 0;              // 1: tag the pixel hits
       float q_mpv = 8.1667e5f;  // the most probable charge per path length of one particle, e/cm
@@ -171,7 +166,7 @@ namespace mkfit::pixie {
       // 1: a hit with bit 0 passes the upper limit of the barrel cluster-length band (fk_shape, shape_win)
       int shape = 0;
       // the quads' cleaning (dedup): the shared hits of two quads that are tagged count as one shared hit in total;
-      // 1: a hit with any bit, 2: a hit with bit 0 and bit 1 or 2 (MkSeederAlpaka's dedup_mrg); 0: off
+      // 1: a hit with any bit, 2: a hit with bit 0 and bit 1 or 2; 0: off
       int dedup = 0;
     };
     Merged mrg;

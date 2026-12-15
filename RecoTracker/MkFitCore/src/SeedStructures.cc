@@ -110,8 +110,8 @@ namespace mkfit::pixie {
         m_orig[k] = src.idx[m_orig[k]];
   }
 
-  // As mergedCandidate() of MkSeederAlpaka (MkSeederBinKernels.h), with the charge per cm of thickness of
-  // Hit::pixelChargePerCM() and the thickness and pitch of the module's ModuleShape. The line runs from the beam
+  // The merged-cluster tag of a pixel hit, from its charge per cm of thickness (Hit::pixelChargePerCM()) and the
+  // thickness and pitch of the module's ModuleShape. The line runs from the beam
   // spot to the hit; l is its direction in the module frame. Path length / thickness = |l| / |l_z|, and the
   // expected size along a = x, y is thickness |l_a / l_z| / pitch_a.
   unsigned char SeedLayerOfHits::merged_tag(const Hit &h) const {
