@@ -196,7 +196,7 @@ void MkFitTrajectorySeedConverter::produce(edm::StreamID, edm::Event& iEvent, co
       throw cms::Exception("LogicError") << "MkFitTrajectorySeedConverter: the last hit of seed " << is
                                          << " has no GeomDet";
 
-    // the state, at the last hit: mkFit's CCS state to a curvilinear FreeTrajectoryState, as
+    // the state, at the last hit: mkFit's state (CCS parameters, curvilinear errors) to a FreeTrajectoryState, as
     // MkFitOutputConverter converts a candidate, then onto the last hit's module surface
     const auto tsos = toSurface(seed, lastDet);
     // the beam-line state is on the first hit's module plane; a seed whose inward fit failed kept its forward state,
