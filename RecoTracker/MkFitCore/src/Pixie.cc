@@ -66,6 +66,15 @@ namespace mkfit::pixie {
     // the merged-cluster tag of the pixel hits
     SeedMergedTag mt;
     mt.on = cfg.mrg.tag > 0;
+    if (mt.on)
+      for (int l : have)
+        if (ti[l].is_pixel())
+          for (int s = 0; s < ti[l].n_shapes(); ++s)
+            if (!(ti[l].module_shape(s).pitch_x > 0.f && ti[l].module_shape(s).pitch_y > 0.f))
+              throw std::runtime_error("pixie::QuadFinder::configure: mrg.tag needs the module pitch, which layer " +
+                                       std::to_string(l) +
+                                       " of this geometry does not have (a geometry file of format 5 or older); "
+                                       "use a geometry of format 6 or set mrg.tag 0");
     mt.q_min = cfg.mrg.q * cfg.mrg.q_mpv, mt.dsx = cfg.mrg.dsx, mt.dsy = cfg.mrg.dsy;
     m_hits.set_merged_tag(mt);
     // the envelopes and the gap map

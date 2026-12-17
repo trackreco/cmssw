@@ -156,7 +156,7 @@ namespace mkfit::pixie {
     // (Hit::pixelChargePerCM() times the thickness over the path) at or above q x q_mpv; bit 1: the size along the
     // module's x (Hit::spanRows()) minus the expected, thickness |l_x / l_z| / pitch_x with l the line in the
     // module frame, at or above dsx; bit 2: the same along y (Hit::spanCols()) with dsy. A bit needs its input: the
-    // charge, or the pitch (ModuleShape, 0 in a geometry read from a file).
+    // charge, or the pitch (ModuleShape, 0 in a geometry read from a file of format 5 or older).
     struct Merged {
       int tag = 0;              // 1: tag the pixel hits
       float q_mpv = 8.1667e5f;  // the most probable charge per path length of one particle, e/cm
