@@ -50,7 +50,7 @@ namespace mkfit::pixie {
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Pattern, layers, win, bwin, sref, eta_win)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::ShapeWin, layer, bin_width, lo, hi)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Merged, tag, q_mpv, q, dsx, dsy, shape, dedup)
-  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Fit, prior_sigma, prior_scale, bl_err_rescale, neg_chi2)
+  SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE(PixieConfig::Fit, prior_sigma_curv, prior_scale, bl_err_rescale, neg_chi2)
   SEEDCONF_DEFINE_TYPE_NON_INTRUSIVE_2(PixieConfig,
                                        (pt_min,
                                         d0_max,
