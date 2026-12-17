@@ -18,7 +18,9 @@ namespace mkfit::pixie {
     // One step of the seed fit: the propagation to the hit's module plane, then the Kalman update with the chi2
     // increment, and the charge flip when the update turns the inverse momentum negative. This is what
     // kalmanPropagateAndUpdateAndChi2Plane() did with propToHit, which cms-sw#52637 removed from KalmanUtilsMPlex.
-    void propagate_update_chi2(const MPlexLS &psErr,
+    // The covariance is curvilinear (q/p, lambda, phi, x_perp, y_perp), the parameters CCS; q/p does not change
+    // sign in a charge flip, so the flip leaves the covariance as it is.
+    void propagate_update_chi2(const MPlex5S &psErr,
                                const MPlexLV &psPar,
                                MPlexQI &Chg,
                                const MPlexHS &msErr,
@@ -26,13 +28,13 @@ namespace mkfit::pixie {
                                const MPlexHV &plNrm,
                                const MPlexHV &plDir,
                                const MPlexHV &plPnt,
-                               MPlexLS &outErr,
+                               MPlex5S &outErr,
                                MPlexLV &outPar,
                                MPlexQI &outFailFlag,
                                MPlexQF &outChi2,
                                const int N_proc,
                                const PropagationFlags &propFlags) {
-      MPlexLS propErr;
+      MPlex5S propErr;
       MPlexLV propPar;
       propagateHelixToPlaneMPlex(psErr, psPar, Chg, plPnt, plNrm, propErr, propPar, outFailFlag, N_proc, propFlags);
       kalmanOperationPlaneLocal(KFO_Calculate_Chi2 | KFO_Update_Params | KFO_Local_Cov,
@@ -51,12 +53,7 @@ namespace mkfit::pixie {
                                 nullptr,
                                 nullptr,
                                 propFlags.use_param_b_field);
-      for (int n = 0; n < NN; ++n) {
-        if (outPar.At(n, 3, 0) < 0) {
-          Chg.At(n, 0, 0) = -Chg.At(n, 0, 0);
-          outPar.At(n, 3, 0) = -outPar.At(n, 3, 0);
-        }
-      }
+      kalmanCheckChargeFlip(outPar, Chg, N_proc);
     }
     // The circle through three points in the transverse plane and the line in (arc length, z) through
     // all four hits. k: signed curvature, > 0 counter-clockwise from a to d.
@@ -102,12 +99,37 @@ namespace mkfit::pixie {
       }
     };
 
-    void diag_errors(SMatrixSym66 &e, const float *sig, float scale) {
+    // The fit's prior at the state ts: diagonal in CCS (x, y, z, 1/pT, phi, theta), prior_sigma times prior_scale with
+    // sigma(1/pT) relative to the state's 1/pT, converted to the curvilinear covariance at the state. The curvilinear
+    // covariance has no position spread along the track, so that part of the CCS prior is dropped.
+    void set_prior(const PixieConfig::Fit &fit, TrackState &ts) {
+      SMatrixSym66 e;
       for (int a = 0; a < 6; ++a)
         for (int b = 0; b <= a; ++b)
           e(a, b) = 0.f;
       for (int a = 0; a < 6; ++a)
-        e(a, a) = (scale * sig[a]) * (scale * sig[a]);
+        e(a, a) = (fit.prior_scale * fit.prior_sigma[a]) * (fit.prior_scale * fit.prior_sigma[a]);
+      e(3, 3) *= ts.parameters[3] * ts.parameters[3];
+      ts.setErrorsFromCCS(e);
+    }
+
+    // The fit's checks of an updated state in lane i: 2 a non-finite parameter, 4 a non-finite variance, 8 a momentum
+    // or direction variance that is not positive, or a position variance below -1e-6 cm^2. The update with the first
+    // hit takes the 1 cm position prior to the hit's resolution, about 1e-6 cm^2: the float (I - KH)C form then leaves
+    // the x_perp and y_perp variances at rounding level, down to about -1e-7 cm^2, and the next propagation's angle
+    // errors swamp them.
+    int bad_state(const MPlexLV &par, const MPlex5S &err, int i) {
+      int why = 0;
+      for (int d = 0; d < 6; ++d)
+        if (!isFinite(par(i, d, 0)))
+          why |= 2;
+      for (int d = 0; d < 5; ++d) {
+        if (!isFinite(err(i, d, d)))
+          why |= 4;
+        else if (d < 3 ? !(err(i, d, d) > 0.f) : err(i, d, d) < -1e-6f)
+          why |= 8;
+      }
+      return why;
     }
   }  // namespace
 
@@ -146,11 +168,10 @@ namespace mkfit::pixie {
           continue;
         }
         hx.state(*H[0], ts[i]);
-        diag_errors(ts[i].errors, fit.prior_sigma.data(), fit.prior_scale);
-        ts[i].errors(3, 3) *= ts[i].parameters[3] * ts[i].parameters[3];
+        set_prior(fit, ts[i]);
       }
       float chi2[NN] = {0};
-      MPlexLS err_in, err_out;
+      MPlex5S err_in, err_out;
       MPlexLV par_in, par_out;
       MPlexQI chg, fail;
       MPlexQF chi2_k;
@@ -187,19 +208,7 @@ namespace mkfit::pixie {
         propagate_update_chi2(
             err_in, par_in, chg, msErr, msPar, plNrm, plDir, plPnt, err_out, par_out, fail, chi2_k, NN, pf);
         for (int i = 0; i < N; ++i) {
-          int why = fail(i, 0, 0) != 0 ? 1 : 0;
-          for (int d = 0; d < 6; ++d) {
-            if (!isFinite(par_out(i, d, 0)))
-              why |= 2;
-            if (!isFinite(err_out(i, d, d)))
-              why |= 4;
-            else if (d >= 3 ? !(err_out(i, d, d) > 0.f) : err_out(i, d, d) < -1e-6f)
-              why |= 8;
-          }
-          // the state lies on the module plane, so the position covariance has a zero direction along
-          // its normal; float rounding leaves that diagonal at about -1e-9 cm^2, which is not a failure
-          for (int d = 0; d < 3; ++d)
-            cnt.n_neg_pos += k == 3 && err_out(i, d, d) <= 0.f && err_out(i, d, d) >= -1e-6f;
+          int why = (fail(i, 0, 0) != 0 ? 1 : 0) | bad_state(par_out, err_out, i);
           // a negative chi2 increment: the covariance it came from is no longer positive definite
           if (chi2_k(i, 0, 0) < 0.f)
             why |= 16;
@@ -325,10 +334,9 @@ namespace mkfit::pixie {
           continue;
         }
         hx.state(*H[0], ts[i]);
-        diag_errors(ts[i].errors, fit.prior_sigma.data(), fit.prior_scale);
-        ts[i].errors(3, 3) *= ts[i].parameters[3] * ts[i].parameters[3];
+        set_prior(fit, ts[i]);
       }
-      MPlexLS err_in, err_out;
+      MPlex5S err_in, err_out;
       MPlexLV par_in, par_out;
       MPlexQI chg, chg_prev, fail;
       MPlexQF chi2_k;
@@ -374,7 +382,7 @@ namespace mkfit::pixie {
           if (!ok[i] || active[i])
             continue;
           // a seed past its last hit keeps its state
-          float e[21], p[6];
+          float e[MPlex5S::kSize], p[6];
           err_in.copyOut(i, e);
           par_in.copyOut(i, p);
           err_out.copyIn(i, e);
@@ -384,19 +392,7 @@ namespace mkfit::pixie {
         for (int i = 0; i < N; ++i) {
           if (!active[i])
             continue;
-          int why = fail(i, 0, 0) != 0 ? 1 : 0;
-          for (int d = 0; d < 6; ++d) {
-            if (!isFinite(par_out(i, d, 0)))
-              why |= 2;
-            if (!isFinite(err_out(i, d, d)))
-              why |= 4;
-            else if (d >= 3 ? !(err_out(i, d, d) > 0.f) : err_out(i, d, d) < -1e-6f)
-              why |= 8;
-          }
-          // the state lies on the module plane, so the position covariance has a zero direction along
-          // its normal; float rounding leaves that diagonal at about -1e-9 cm^2, which is not a failure
-          for (int d = 0; d < 3; ++d)
-            cnt.n_neg_pos += k == L[i].n - 1 && err_out(i, d, d) <= 0.f && err_out(i, d, d) >= -1e-6f;
+          int why = (fail(i, 0, 0) != 0 ? 1 : 0) | bad_state(par_out, err_out, i);
           // a negative chi2 increment: the covariance it came from is no longer positive definite
           if (chi2_k(i, 0, 0) < 0.f)
             why |= 16;
@@ -566,7 +562,7 @@ namespace mkfit::pixie {
       if (i_good == N)
         continue;
       int lane_of[NN];
-      MPlexLS err_in, err_out;
+      MPlex5S err_in, err_out;
       MPlexLV par_in, par_out;
       MPlexQI chg, chg_prev, fail;
       MPlexQF chi2_k;
@@ -605,14 +601,16 @@ namespace mkfit::pixie {
           if (active[i]) {
             int bad = fail(i, 0, 0) != 0;
             for (int d = 0; d < 6; ++d)
-              bad |= !isFinite(par_out(i, d, 0)) || !isFinite(err_out(i, d, d));
+              bad |= !isFinite(par_out(i, d, 0));
+            for (int d = 0; d < 5; ++d)
+              bad |= !isFinite(err_out(i, d, d));
             // a negative chi2 increment: the covariance it came from is no longer positive definite
             if (chi2_k(i, 0, 0) < 0.f)
               bad |= 16;
             failed[i] |= bad;
           } else {
             // a seed past its first hit keeps its state
-            float e[21], p[6];
+            float e[MPlex5S::kSize], p[6];
             err_in.copyOut(i, e);
             par_in.copyOut(i, p);
             err_out.copyIn(i, e);
@@ -628,9 +626,7 @@ namespace mkfit::pixie {
           continue;
         cnt.n_neg_chi2 += (failed[i] & 16) != 0;
         // the state at the first hit, on its module plane
-        bool bad = fit.neg_chi2 ? failed[i] : failed[i] & ~16;
-        for (int d = 0; d < 6; ++d)
-          bad |= !isFinite(par_in(i, d, 0)) || !isFinite(err_in(i, d, d)) || (d >= 3 && !(err_in(i, d, d) > 0.f));
+        const bool bad = (fit.neg_chi2 ? failed[i] : failed[i] & ~16) || bad_state(par_in, err_in, i);
         if (bad) {
           ++cnt.n_fail;
           continue;

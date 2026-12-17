@@ -81,8 +81,13 @@ namespace mkfit::pixie {
                         : pca_helix(t.x(), t.y(), t.z(), t.invpT(), t.momPhi(), t.theta(), t.charge(), Config::Bfield);
       const float sth = std::sin(t.theta());
       p.qpt = h.qpt, p.cot = h.cot, p.eta = h.eta, p.phi0 = h.phi0, p.z0 = h.z0;
-      p.v_qpt = t.errors().At(3, 3);
-      p.v_cot = t.errors().At(5, 5) / (sth * sth * sth * sth);
+      // from the curvilinear covariance (q/p, lambda, ...): 1/pT = |q/p| / cos(lambda) and cot(theta) = tan(lambda),
+      // with cos(lambda) = sin(theta)
+      const auto &e = t.errors();
+      const float cot = std::cos(t.theta()) / sth;
+      const float d_qp = 1.f / sth, d_lam = t.invpT() * cot;  // the derivatives of 1/pT, d_qp times the charge
+      p.v_qpt = d_qp * d_qp * e.At(0, 0) + 2.f * t.charge() * d_qp * d_lam * e.At(0, 1) + d_lam * d_lam * e.At(1, 1);
+      p.v_cot = e.At(1, 1) / (sth * sth * sth * sth);
       p.tier = 0;
       for (int k = 0; k < t.nTotalHits(); ++k)
         p.tier += !ti[t.getHitLyr(k)].is_pixel();
