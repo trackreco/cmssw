@@ -111,11 +111,10 @@ namespace mkfit::pixie {
       ts.errors(0, 0) *= qp * qp;
     }
 
-    // The fit's checks of an updated state in lane i: 2 a non-finite parameter, 4 a non-finite variance, 8 a momentum
-    // or direction variance that is not positive, or a position variance below -1e-6 cm^2. The update with the first
-    // hit takes the 1 cm position prior to the hit's resolution, about 1e-6 cm^2: the float (I - KH)C form then leaves
-    // the x_perp and y_perp variances at rounding level, down to about -1e-7 cm^2, and the next propagation's angle
-    // errors swamp them.
+    // The fit's checks of an updated state in lane i: 2 a non-finite parameter, 4 a non-finite variance, 8 a q/p, lambda
+    // or phi variance that is not positive, or an x_perp or y_perp variance below -1e-6 cm^2. At |eta| 4.0-4.2, once the
+    // second hit fixes lambda, the float (I - KH)C update leaves y_perp's variance at rounding level, at times below zero;
+    // a strict check drops 0.09 % of the seeds there. The fit on CCS errors had the same tolerance for its positions.
     int bad_state(const MPlexLV &par, const MPlex5S &err, int i) {
       int why = 0;
       for (int d = 0; d < 6; ++d)

@@ -174,9 +174,10 @@ namespace mkfit::pixie {
     // The seed fit (make_seeds(), Pixie.h): the helix through the first, a middle and the last hit gives the state at
     // the first hit with a curvilinear covariance diagonal in (q/p, lambda, phi, x_perp, y_perp), prior_sigma_curv times
     // prior_scale (sigma(q/p) relative to the helix's q/p); the Kalman update with each hit, on its module plane and
-    // with material, takes it to the last hit.
+    // with material, takes it to the last hit. The position prior is 0.1 cm: at 1 cm, about 1e6 times a pixel hit's
+    // variance, the float update with the first hit left x_perp's variance below zero in about 3 % of the quads.
     struct Fit {
-      std::array<float, 5> prior_sigma_curv = {1.0f, 0.03f, 0.03f, 1.0f, 1.0f};
+      std::array<float, 5> prior_sigma_curv = {1.0f, 0.03f, 0.03f, 0.1f, 0.1f};
       float prior_scale = 1.0f;
       // beamline_states(): the inward fit starts from the state at the last hit with its covariance times this
       float bl_err_rescale = 100.f;
