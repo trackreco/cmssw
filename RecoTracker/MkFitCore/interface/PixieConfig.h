@@ -172,11 +172,11 @@ namespace mkfit::pixie {
     Merged mrg;
 
     // The seed fit (make_seeds(), Pixie.h): the helix through the first, a middle and the last hit gives the state at
-    // the first hit with a covariance diagonal in CCS (x, y, z, 1/pT, phi, theta), prior_sigma times prior_scale
-    // (sigma(1/pT) relative to the helix's 1/pT), converted to the curvilinear covariance; the Kalman update with each
-    // hit, on its module plane and with material, takes it to the last hit.
+    // the first hit with a curvilinear covariance diagonal in (q/p, lambda, phi, x_perp, y_perp), prior_sigma_curv times
+    // prior_scale (sigma(q/p) relative to the helix's q/p); the Kalman update with each hit, on its module plane and
+    // with material, takes it to the last hit.
     struct Fit {
-      std::array<float, 6> prior_sigma = {1.0f, 1.0f, 1.0f, 1.0f, 0.03f, 0.03f};
+      std::array<float, 5> prior_sigma_curv = {1.0f, 0.03f, 0.03f, 1.0f, 1.0f};
       float prior_scale = 1.0f;
       // beamline_states(): the inward fit starts from the state at the last hit with its covariance times this
       float bl_err_rescale = 100.f;

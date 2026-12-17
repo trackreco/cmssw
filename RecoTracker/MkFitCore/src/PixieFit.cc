@@ -99,18 +99,16 @@ namespace mkfit::pixie {
       }
     };
 
-    // The fit's prior at the state ts: diagonal in CCS (x, y, z, 1/pT, phi, theta), prior_sigma times prior_scale with
-    // sigma(1/pT) relative to the state's 1/pT, converted to the curvilinear covariance at the state. The curvilinear
-    // covariance has no position spread along the track, so that part of the CCS prior is dropped.
+    // The fit's prior at the state ts: the curvilinear covariance diagonal in (q/p, lambda, phi, x_perp, y_perp),
+    // prior_sigma_curv times prior_scale, with sigma(q/p) relative to the state's q/p = charge sin(theta) / pT.
     void set_prior(const PixieConfig::Fit &fit, TrackState &ts) {
-      SMatrixSym66 e;
-      for (int a = 0; a < 6; ++a)
-        for (int b = 0; b <= a; ++b)
-          e(a, b) = 0.f;
-      for (int a = 0; a < 6; ++a)
-        e(a, a) = (fit.prior_scale * fit.prior_sigma[a]) * (fit.prior_scale * fit.prior_sigma[a]);
-      e(3, 3) *= ts.parameters[3] * ts.parameters[3];
-      ts.setErrorsFromCCS(e);
+      for (int a = 0; a < 5; ++a)
+        for (int b = 0; b < a; ++b)
+          ts.errors(a, b) = 0.f;
+      for (int a = 0; a < 5; ++a)
+        ts.errors(a, a) = (fit.prior_scale * fit.prior_sigma_curv[a]) * (fit.prior_scale * fit.prior_sigma_curv[a]);
+      const float qp = std::sin(ts.parameters[5]) * ts.parameters[3];
+      ts.errors(0, 0) *= qp * qp;
     }
 
     // The fit's checks of an updated state in lane i: 2 a non-finite parameter, 4 a non-finite variance, 8 a momentum

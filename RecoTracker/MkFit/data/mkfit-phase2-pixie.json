@@ -1481,13 +1481,12 @@
   "dedup": 1
  },
  "fit": {
-  "prior_sigma": [
-   1.0,
-   1.0,
-   1.0,
+  "prior_sigma_curv": [
    1.0,
    0.03,
-   0.03
+   0.03,
+   1.0,
+   1.0
   ],
   "prior_scale": 1.0,
   "bl_err_rescale": 100.0,
